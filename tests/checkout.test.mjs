@@ -1,0 +1,46 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { quote, cents } from '../business/pricing.js'
+import { reader, squareSandbox } from '../business/config.js'
+
+const catalog = {
+  setup_directory:39900, directory:9900, premium_directory:29900, weekend:4900,
+  setup_hiring:19900, hiring_first:9900, hiring_renewal:5999
+}
+test('One setup fee and twelve months, with month one in checkout',()=>{
+  const basic=quote(catalog,['directory'],'standard',false)
+  assert.deepEqual(basic,{setup:39900,first:9900,monthly:9900,today:49800,renewals:11})
+  assert.equal(basic.today+basic.monthly*basic.renewals,catalog.setup_directory+12*catalog.directory)
+  assert.equal(quote(catalog,['directory'],'premium',false).today,69800)
+})
+test('An optional sponsorship inquiry does not change the plan',()=>{
+  const both=quote(catalog,['directory','weekend','bid'],'standard',false)
+  assert.equal(both.today,54700)
+  assert.equal(both.monthly,14800)
+  assert.equal(quote(catalog,['bid']).interest,true)
+})
+test('Hiring alone bills a different amount after the first month',()=>{
+  assert.deepEqual(quote(catalog,['hiring'],'review',false),{setup:19900,first:9900,monthly:5999,today:29800,renewals:null})
+})
+test('No online charges for existing, ambiguous or unavailable plans',()=>{
+  for(const args of [[catalog,['directory'],'standard',true],[catalog,['weekend']],[catalog,['hiring','directory']],[catalog,['directory'],'review'],[null,['directory']],[{},['directory']],[catalog,[]]]){
+    assert.ok(quote(...args).reason)
+    assert.equal(quote(...args).today,undefined)
+  }
+})
+test('Menu dollars are exact and validated',()=>{
+  assert.equal(cents('12.50'),1250)
+  assert.equal(cents('12.5'),1250)
+  assert.equal(cents('0.01'),1)
+  for(const bad of ['','-4','3e3','99.999','100000.01'])assert.equal(cents(bad),null)
+})
+test('Site ships in inquiry mode with public read key and valid screenshots',()=>{
+  assert.match(reader.api,/^https:\/\/[a-z0-9]+\.supabase\.co$/)
+  assert.match(reader.key,/^sb_publishable_/)
+  assert.equal(squareSandbox,null)
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+  assert.equal((html.match(/<details id=/g)||[]).length,17)
+  for(const [,file] of html.matchAll(/data-screen="(.*?)"/g))assert.ok(existsSync(new URL('../assets/screens/'+file+'.jpg',import.meta.url)))
+  for(const [,file] of html.matchAll(/(?:src|href)="(assets\/.*?)"/g))assert.ok(existsSync(new URL('../'+file,import.meta.url)))
+})

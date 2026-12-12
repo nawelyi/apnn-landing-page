@@ -1,9 +1,5 @@
-# APNN Everything App landing page update
+# APNN beta website
 
-The October 22 update adds a prominent **DOWNLOAD OUR NEW APP** announcement, uppercase feature section headlines, all 17 requested topics in accessible expandable panels, the official APNN Facebook Group link, and the supplied smartphone promotional image at `assets/apnn-everything-app.webp`.
+The homepage now includes a phone preview, seven interactive screens, the existing 17 expandable topics, a business inquiry form and its QR code. The low-resolution launch mockup is no longer the main image.
 
-The app is presented as **COMING SOON** until real App Store and Google Play links are provided.
-
-Live preview (after Pages completes): https://nawelyi.github.io/apnn-landing-page/
-
-Before final client approval, replace the low-resolution optimized promotional image with the full-quality original at the same path, and upload the original APNN logo to `assets/logo.webp` if required.
+Before the public app launch, confirm the App Store and Google Play URLs and replace the availability notice. Keep the business form in inquiry mode until the payment and approval workflow has been validated on a separate sandbox site.
