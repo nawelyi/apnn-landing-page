@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { quote, cents } from '../business/pricing.js'
 import { reader, squareSandbox } from '../business/config.js'
+import { pilotEnabled } from '../business/square.js'
 
 const catalog = {
   setup_directory:39900, directory:9900, premium_directory:29900, weekend:4900,
@@ -38,7 +39,11 @@ test('Menu dollars are exact and validated',()=>{
 test('Site ships in inquiry mode with public read key and valid screenshots',()=>{
   assert.match(reader.api,/^https:\/\/[a-z0-9]+\.supabase\.co$/)
   assert.match(reader.key,/^sb_publishable_/)
-  assert.equal(squareSandbox,null)
+  assert.equal(pilotEnabled('https://ascensionparishnewsnow.net/business/', squareSandbox),false)
+  if(squareSandbox) {
+    assert.equal(pilotEnabled(squareSandbox.origin+'/business/?pilot=sandbox',squareSandbox),true)
+    assert.deepEqual(Object.keys(squareSandbox).filter(k=>!['origin','api','key','appId','locationId','wallets','applePayDomainVerified'].includes(k)),[])
+  }
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8')
   assert.equal((html.match(/<details id=/g)||[]).length,17)
   for(const [,file] of html.matchAll(/data-screen="(.*?)"/g))assert.ok(existsSync(new URL('../assets/screens/'+file+'.jpg',import.meta.url)))

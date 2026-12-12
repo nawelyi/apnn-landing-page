@@ -1,5 +1,13 @@
 <!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><title>List your business | Ascension Parish News Now</title>
+<meta http-equiv="Content-Security-Policy" content="
+  default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self';
+  script-src 'self' https://sandbox.web.squarecdn.com https://pay.google.com;
+  frame-src https://sandbox.web.squarecdn.com https://pay.google.com;
+  connect-src 'self' https://*.supabase.co https://sandbox.web.squarecdn.com https://pci-connect.squareupsandbox.com https://o160250.ingest.sentry.io https://pay.google.com https://google.com https://account.google.com https://www.google.com http://127.0.0.1:* http://localhost:*;
+  style-src 'self' 'unsafe-inline' https://sandbox.web.squarecdn.com https://pay.google.com;
+  font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
+  img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css"><link rel="icon" href="../assets/logo.webp">
 <script type="module" src="./form.js"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
@@ -25,7 +33,7 @@
 <section id="profileStep" hidden>
 <h2>Your listing</h2><p>Check the reader preview as you go. Your account email stays private.</p>
 <label>Business name<input id="name" required maxlength="180" autocomplete="organization"></label>
-<div class="pair"><label>Account email<input id="email" required type="email" maxlength="320" autocomplete="email"></label>
+<div class="pair"><label>Account email<input id="email" required type="email" maxlength="254" autocomplete="email"></label>
 <label>Business phone<input id="phone" required type="tel" maxlength="80" autocomplete="tel"></label></div>
 <label>Address or service area<input id="address" required maxlength="500" autocomplete="street-address"></label>
 <label>Hours<input id="hours" required maxlength="1200"></label>
@@ -38,15 +46,37 @@
 </section>
 <section id="reviewStep" hidden>
 <h2>Review your listing</h2><div id="review"></div>
-<label id="pilotCode" hidden>Private test invitation code<input id="pilot" type="password" pattern="[a-fA-F0-9]{64}" maxlength="64" autocomplete="off" required><small>Use your APNN sandbox invitation only. Never enter a Square password here.</small></label>
+<label id="pilotCode" hidden>Private test invitation code<input id="pilot" type="password" pattern="[a-fA-F0-9]{64}" maxlength="64" autocapitalize="none" spellcheck="false" autocomplete="off" aria-describedby="pilotHelp" required><small id="pilotHelp">Enter the 64-character code from APNN. Never enter a Square password.</small></label>
 <div id="checkout" hidden>
-<details open><summary>APNN service agreement</summary><p id="terms"></p></details>
+<details open><summary>APNN service agreement</summary><p id="terms" tabindex="0"></p></details>
 <label>Legal business name<input id="legal" required maxlength="180"></label>
 <div class="pair"><label>Agreement start date<input id="today" readonly></label>
 <label>Full name as your signature<input id="signature" required maxlength="160" autocomplete="name"></label></div>
 <label class="check"><input id="accept" type="checkbox" required>I am authorized to sign for this business and accept the services, pricing and agreement above.</label>
+<div id="cardbox" hidden>
+  <div class="pay-heading"><h3>Payment</h3><span>Square Sandbox</span></div>
+  <p>Use a test card only. No real money will move.</p>
+  <fieldset id="methodChoice" hidden>
+    <legend>How would you like to pay today?</legend>
+    <label class="choice"><input type="radio" name="method" value="card" checked><span>Credit or debit card<small>One card for today and monthly payments.</small></span></label>
+    <label class="choice" id="appleChoice" hidden><input type="radio" name="method" value="apple_pay"><span>Apple Pay<small>Pay today with Apple Pay. Enter a separate card for renewals.</small></span></label>
+    <label class="choice" id="googleChoice" hidden><input type="radio" name="method" value="google_pay"><span>Google Pay<small>Pay today with Google Pay. Enter a separate card for renewals.</small></span></label>
+  </fieldset>
+  <div class="card-entry">
+    <h4 id="cardTitle">Credit or debit card</h4>
+    <p id="cardStatus" role="status"></p>
+    <div id="card" role="group" aria-labelledby="cardTitle"></div>
+    <button type="button" class="quiet" id="retrySquare" hidden>Reload card form</button>
+    <div class="card-foot"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 10V7a6 6 0 0 1 12 0v3"/><rect x="3" y="10" width="18" height="12" rx="3"/><path d="M12 14v4"/></svg>Square handles your card details.</div>
+  </div>
+</div>
 <label class="check"><input id="recurring" type="checkbox" required><span id="authorization"></span></label>
-<div id="cardbox" hidden><h3>Test payment</h3><div id="card"></div></div>
+<label id="renewalConsent" class="check" hidden><input type="checkbox" id="autopay" required><span>I authorize Square to save the card above for monthly test payments. Only my wallet will be charged today.</span></label>
+<div id="walletConfirm" hidden>
+  <p id="walletInstructions" tabindex="-1"></p>
+  <div id="walletButtons"></div>
+  <button id="changePayment" type="button" class="quiet">Change payment details</button>
+</div>
 </div><p id="instructions"></p>
 </section>
 <section id="finish" hidden><h2 id="result"></h2><p id="message"></p><p id="ref"></p>

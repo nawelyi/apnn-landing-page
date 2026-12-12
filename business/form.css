@@ -11,3 +11,57 @@ fieldset,.pair,.dish,.workspace>*{min-width:0}
 #terms{padding-right:10px}
 #contact .btn{margin-bottom:12px}
 @media(max-width:360px){.steps{letter-spacing:0}.steps span{font-size:9px}.nav .plain{font-size:12px}}
+
+/* Billing summary and Square-hosted payment inputs */
+#review {margin-top:18px}
+#review>p {margin:4px 0}
+#review .costline:first-of-type {margin-top:18px}
+.payment-schedule {
+  color:var(--ink);margin:10px 0 24px;padding:16px 18px;
+  border-radius:10px;border:1px solid #eed6c5;background:#fff7ef;
+}
+.payment-schedule p {margin:3px 0 0;color:#574636}
+.payment-schedule .costline {border-color:#e9d5c6;margin-top:12px;padding:12px 0 0}
+#checkout #terms {padding:4px 12px 4px 0;overscroll-behavior:contain}
+#terms:focus-visible {outline:3px solid #1688ee;border-radius:4px}
+#pilotCode {padding:14px 16px;border:1px solid #dae1e6;border-radius:10px;background:#f5f8fb}
+#pilotHelp {display:block;font-size:14px;line-height:1.4;margin-top:7px}
+#pilot {font-family:ui-monospace,monospace}
+#cardbox {padding-top:24px}
+.pay-heading,.card-foot {display:flex;align-items:center;gap:8px}
+.pay-heading {justify-content:space-between;flex-wrap:wrap}
+.pay-heading span {font-weight:700;letter-spacing:.04em;font-size:12px;text-transform:uppercase;
+  background:#f4e9db;color:#813202;padding:4px 9px;border-radius:6px}
+#cardbox p {margin-top:6px}
+#methodChoice {margin:20px 0 18px}
+#methodChoice legend {font-size:16px}
+#methodChoice .choice {padding:13px;font-size:15px}
+#methodChoice input {width:20px;height:20px;min-height:20px;margin:2px 0;flex:none;accent-color:var(--rust)}
+.card-entry {margin-top:18px}
+.card-entry h4 {font-size:16px;font-weight:650;margin:0 0 10px}
+.card-foot {color:#475d6c;margin-top:4px;font-size:14px}
+.card-foot svg {flex:none}
+#card {min-width:0;width:100%}
+#card iframe {max-width:100%;border:0}
+#cardStatus:empty {display:none}
+#cardStatus:not(:empty) {padding:13px;border-radius:8px;background:#eff3f6;font-size:15px}
+#instructions {font-size:14px;line-height:1.5}
+#renewalConsent {margin-top:8px}
+#walletConfirm {padding:12px 0 0;border-top:1px solid var(--line);margin-top:14px}
+#walletInstructions {font-weight:600;color:var(--ink)}
+.wallet-button {width:100%;height:50px}
+.apple-pay {
+  display:block;width:100%;height:50px;-webkit-appearance:-apple-pay-button;
+  -apple-pay-button-style:black;-apple-pay-button-type:pay
+}
+#changePayment {margin-top:10px}
+#signup[aria-busy=true] {cursor:progress}
+#signup[aria-busy=true] button {pointer-events:none}
+@media(max-width:500px){
+  .wizard.wrap {width:calc(100% - 26px)}
+  #signup {padding:20px 16px}
+  .costline {gap:10px}
+  .payment-schedule {padding:12px 14px}
+  #reader {padding:16px}
+  #signup .buttons .quiet {white-space:nowrap}
+}

@@ -1,5 +1,6 @@
 import {reader, squareSandbox} from './config.js'
 import {quote, businessDate, cents, dollars} from './pricing.js'
+import {pilotEnabled, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -7,13 +8,14 @@ const fields = ['name','address','phone','hours','description','website','logo_u
 const labels = {directory:'Business Directory', hiring:'Now Hiring', weekend:'Weekend Specials', bid:'Top Spot inquiry'}
 const stages = ['categoryStep','profileStep','reviewStep','finish']
 const local = location.origin==='http://127.0.0.1:55174'
-const sandbox = !local && squareSandbox?.origin===location.origin &&
-  !/(^|\.)ascensionparishnewsnow\.net$/i.test(location.hostname) && location.protocol==='https:' && squareSandbox.appId.startsWith('sandbox-')
+const sandbox = window.top===window && window.isSecureContext && pilotEnabled(location.href,squareSandbox)
 const test = local || sandbox
 const api = local ? {api:'http://127.0.0.1:55321',key:'sb_publishable_apnn_local'} : sandbox ? squareSandbox : reader
 const services = ()=>all('[name=service]:checked').map(x=>x.value)
 const form = $('signup')
 let groups=[], categories=[], rates=[], catalog, step=0, card, busy=false, locked=false
+let renderId=0, wallets={}, renewalSource='', renewalTimeout
+const method=()=>sandbox ? document.querySelector('[name=method]:checked').value : 'card'
 const group = ()=>groups.find(g=>g.id===$('group').value)
 const category = ()=>categories.find(c=>c.id===$('category').value && c.group_id===group()?.id)
 const rate = ()=>rates.find(r=>r.category_id===category()?.id)
@@ -38,9 +40,13 @@ function showPrice(){
   if(!category()) return box.append(node('p','Choose a category to see your plan.'))
   box.append(node('p',category().name),node('p',services().map(x=>labels[x]).join(' + ')))
   if(q.reason) return box.append(node('p',q.reason))
-  box.append(node('strong',dollars(q.today)),node('p','Due today · test only'),
+  box.append(node('strong',dollars(q.today)),node('p',step===3?'Initial test amount':'Due today · test only'),
     line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),
-    node('p',dollars(q.monthly)+' each month starting next month '+(q.renewals?'for 11 more months.':'until canceled.')))
+    node('p',schedule(q,businessDate())))
+}
+function schedule(q,start){
+  return dollars(q.monthly)+' per month starting '+calendarDate(renewalDate(start))+
+    (q.renewals?' for '+q.renewals+' more months.':' until canceled.')
 }
 function profile(){
   const p=Object.fromEntries(fields.map(k=>[k,value(k)]))
@@ -146,21 +152,32 @@ async function upload(){
   finally{$('upload').value=''}
 }
 function show(n){
+  if(step===2 && n!==2)closePayment()
   error('')
   step=n
   stages.forEach((id,i)=>$(id).hidden=i!==n)
   all('.steps span').forEach((el,i)=>i===n?el.setAttribute('aria-current','step'):el.removeAttribute('aria-current'))
   $('prev').hidden=n===0||n===3
   $('save').hidden=n===0||n===3
-  $('next').hidden=n===3
-  $('next').textContent=['Continue →','Review listing →',canSubmit()?(plan().interest?'Submit test inquiry':'Test payment · '+dollars(plan().today)):'Prepare inquiry →',''][n]
   if(n===2)review()
+  updateButtons()
   showPrice()
   display()
   const title=$(stages[n]).querySelector('h2')
   title.tabIndex=-1
   title.focus({preventScroll:true})
   document.querySelector('.steps').scrollIntoView({block:'start',behavior:'instant'})
+}
+function updateButtons(){
+  const q=plan()
+  const needsCard=sandbox && step===2 && Boolean(q.today)
+  const wallet=method()!=='card'
+  $('next').hidden=step===3 || !!renewalSource
+  $('next').disabled=busy || locked || (needsCard && !card)
+  $('prev').disabled=$('save').disabled=busy
+  $('next').textContent=busy?'Processing…':['Continue →','Review listing →',
+    !canSubmit()?'Prepare inquiry →':q.interest?'Submit test inquiry':
+    wallet?'Verify renewal card →':'Pay '+dollars(q.today)+' · Test only',''][step]
 }
 function review(){
   const q=plan()
@@ -171,26 +188,90 @@ function review(){
   $('accept').checked=$('recurring').checked=false
   $('signature').value=''
   $('instructions').textContent=canSubmit()?(q.interest?'This inquiry carries no charges.':'Your listing will be reviewed before publication. No real funds will be transferred.'):
+    test?'This combination requires a custom quote. You can download a copy of your test listing on the next page.':
     'Download your listing and open an email draft for APNN. No payment or signature is collected here.'
   if(!q.today)return
   $('legal').value=value('name')
   $('today').value=businessDate()
   $('terms').textContent=catalog.terms
-  $('authorization').textContent='I authorize the test charge of '+dollars(q.today)+' today and '+dollars(q.monthly)+' per month starting next month '+(q.renewals?'for 11 more months.':'until canceled.')
-  $('review').append(line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),line('Total today',dollars(q.today)))
-  if(sandbox&&!card)attachCard().catch(()=>error('Square Sandbox could not load. No payment was sent.'))
+  $('review').append(line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),line('Due today',dollars(q.today)))
+  const scheduleBox=node('div','','payment-schedule')
+  scheduleBox.append(node('strong','Monthly payments'),node('p',schedule(q,value('today'))))
+  if(q.renewals) scheduleBox.append(line('12-month total',dollars(q.today+q.renewals*q.monthly)))
+  $('review').append(scheduleBox)
+  updateAuthorization()
+  if(sandbox)openPayment(q)
 }
-async function attachCard(){
+function updateAuthorization(){
+  const q=plan(), wallet=walletNames[method()]
+  clearRenewal()
+  $('recurring').checked=$('autopay').checked=false
+  $('renewalConsent').hidden=!wallet
+  $('cardTitle').textContent=wallet?'Card for monthly payments only':'Credit or debit card'
+  $('authorization').textContent='I authorize APNN to charge '+dollars(q.today)+' today'+
+    (wallet?' using '+wallet:' and save this card with Square')+
+    ' for this test. I agree to pay '+schedule(q,value('today'))
+  updateButtons()
+}
+function clearRenewal(){
+  clearTimeout(renewalTimeout)
+  renewalSource=''
+  $('walletConfirm').hidden=true
+  $('methodChoice').disabled=false
+  document.querySelector('.card-entry').hidden=false
+  for(const field of all('#reviewStep input'))field.disabled=false
+}
+function closePayment(){
+  renderId++
+  clearRenewal()
+  destroy(card)
+  card=undefined
+  for(const wallet of Object.values(wallets)) destroy(wallet)
+  wallets={}
+  $('card').replaceChildren()
+  $('walletButtons').replaceChildren()
+  $('appleChoice').hidden=$('googleChoice').hidden=$('methodChoice').hidden=$('cardbox').hidden=true
+  document.querySelector('[name=method][value=card]').checked=true
+  $('pilot').value=''
+}
+async function openPayment(q){
+  const version=++renderId
+  const target=node('div')
+  target.id='square-card-'+version
+  $('card').replaceChildren(target)
   $('cardbox').hidden=false
-  if(!window.Square)await new Promise((resolve,reject)=>{
-    const js=document.createElement('script')
-    js.src='https://sandbox.web.squarecdn.com/v1/square.js'
-    js.onload=resolve
-    js.onerror=reject
-    document.head.append(js)
-  })
-  card=await window.Square.payments(squareSandbox.appId,squareSandbox.locationId).card()
-  await card.attach('#card')
+  $('cardStatus').textContent='Loading the Square test form…'
+  $('retrySquare').hidden=true
+  let attached
+  try{
+    attached=await attachSquareCard(squareSandbox,target)
+    if(version!==renderId || !attached)return destroy(attached?.card)
+    card=attached.card
+    $('cardStatus').textContent=''
+    updateButtons()
+  }catch{
+    if(version!==renderId)return
+    $('cardStatus').textContent='Square could not load. No payment was submitted.'
+    $('retrySquare').hidden=false
+    return
+  }
+  if(squareSandbox.wallets!==true)return
+  for(const name of Object.keys(walletNames)){
+    const area=node('div','','wallet-button')
+    area.id=name+'-'+version
+    area.hidden=true
+    $('walletButtons').append(area)
+    attachWallet(name,attached.payments,squareSandbox,q.today,area).then(wallet=>{
+      if(!wallet || version!==renderId)return destroy(wallet)
+      area.onclick=event=>{
+        event.preventDefault()
+        if(method()===name && renewalSource && !busy && !locked)payWallet(wallet)
+      }
+      wallets[name]=wallet
+      $(name==='apple_pay'?'appleChoice':'googleChoice').hidden=false
+      $('methodChoice').hidden=false
+    }).catch(()=>area.remove())
+  }
 }
 function inquiry(){
   const d=draft()
@@ -220,38 +301,90 @@ function inquiry(){
 function agreement(q){
   if(q.interest)return {}
   return {version:catalog.version,legal_name:value('legal'),signature:value('signature'),
-    start_date:value('today'),accepted:$('accept').checked,recurring:$('recurring').checked,amount_cents:q.today,monthly_cents:q.monthly}
+    start_date:value('today'),accepted:$('accept').checked,recurring:$('recurring').checked,amount_cents:q.today,monthly_cents:q.monthly,
+    ...(method()!=='card'?{autopay_card_consent:$('autopay').checked}:{})}
+}
+function refreshAgreement(){
+  closePayment()
+  show(2)
+  error('The date changed. Review the updated billing dates and sign again.')
+}
+function authorizeRenewal(token){
+  renewalSource=token
+  for(const x of all('#reviewStep input'))x.disabled=true
+  document.querySelector('.card-entry').hidden=true
+  for(const area of all('.wallet-button'))area.hidden=area.id!==method()+'-'+renderId
+  $('walletInstructions').textContent='Finish the '+dollars(plan().today)+' test payment with '+walletNames[method()]+'. Your renewal card is reserved for monthly payments.'
+  $('walletConfirm').hidden=false
+  $('walletInstructions').focus()
+  renewalTimeout=setTimeout(()=>{
+    if(!busy && renewalSource && !locked){
+      clearRenewal()
+      updateButtons()
+      error('The renewal card verification expired. Verify the card again to continue.')
+    }
+  },5*60*1000)
+}
+async function payWallet(wallet){
+  if(!renewalSource || step!==2 || locked || busy)return
+  if(value('today')!==businessDate())return refreshAgreement()
+  const consent=agreement(plan())
+  if(!consent.autopay_card_consent || !consent.accepted || !consent.recurring){
+    clearRenewal()
+    updateButtons()
+    return error('Review and authorize both payments to continue.')
+  }
+  try{
+    // Apple Pay requires tokenize to run in the original button's click gesture.
+    const sheet=wallet.tokenize()
+    setBusy(true)
+    const result=await sheet
+    if(result.status!=='OK' || !result.token)throw Error()
+    const payment=walletPayload(method(),result.token,renewalSource,consent)
+    await submitOrder(draft(),payment)
+  }catch{
+    if(!locked){
+      clearRenewal()
+      error('Wallet checkout did not finish. Verify your renewal card again or pay by card.')
+    }
+  }finally{setBusy(false)}
 }
 async function checkout(){
   const q=plan(), d=draft()
   if(!canSubmit())return inquiry()
   if(local&&!/@example\.(test|org|com)$/i.test(d.email))return error('Use an example.test address for this local test.')
-  if(!q.interest && value('today')!==businessDate())return show(2)
+  if(!q.interest && value('today')!==businessDate())return refreshAgreement()
   let token=''
   if(q.today && sandbox){
     if(!card)return error('Wait for the test card form to load.')
-    const result=await card.tokenize({amount:(q.today/100).toFixed(2),currencyCode:'USD',intent:'CHARGE_AND_STORE',
-      customerInitiated:true,sellerKeyedIn:false,billingContact:{email:d.email,phone:d.profile.phone,countryCode:'US'}})
-    if(result.status!=='OK')return error('Check the Square test card details and try again.')
+    if(method()!=='card' && !wallets[method()])return error('That wallet is unavailable. Choose the card option.')
+    const result=await card.tokenize(cardDetails(d.profile,d.email,q.today,method()))
+    if(result.status!=='OK'||!result.token)return error('Check the Square test card details and try again.')
     token=result.token
+    if(method()!=='card')return authorizeRenewal(token)
   } else if(q.today && local) token='cnon:card-nonce-ok'
+  await submitOrder(d,{agreement:agreement(q),source_id:token})
+}
+async function submitOrder(d,payment){
   const id=crypto.randomUUID()
   const body={request_id:id,category_id:category().id,email:d.email,services:d.services,
-    profile:d.profile,agreement:agreement(q),source_id:token}
+    profile:d.profile,...payment}
   locked=true
   try{
     const headers={apikey:api.key,'Content-Type':'application/json'}
     if(sandbox)headers['x-apnn-pilot']=value('pilot')
     $('pilot').value=''
-    const response=await fetch(api.api+'/functions/v1/apnn-square/checkout',{method:'POST',headers,body:JSON.stringify(body)})
+    const response=await fetch(api.api+'/functions/v1/apnn-square/checkout',{method:'POST',headers,body:JSON.stringify(body),
+      redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)})
     if(response.status===403 && sandbox){
       locked=false
+      clearRenewal()
       return error('Check your test invitation and approved email. No order was confirmed.')
     }
     const data=await response.json()
     if(!response.ok || data.id!==id || !['paid','interest','manual_review','processing'].includes(data.status))throw Error()
     $('result').textContent={paid:'Test payment received',interest:'Test inquiry received',manual_review:'APNN review required',processing:'Payment being checked'}[data.status]
-    $('message').textContent=data.status==='paid'?'APNN will review your listing. After approval, you’ll get an invitation to set your own password and manage your business.':
+    $('message').textContent=data.status==='paid'?'APNN will review your listing before it goes live. New owners set a password by invitation after approval. Existing owners keep their current sign-in.':
       data.status==='interest'?'Sponsorship requires a separate agreement. No charge.':'Keep the reference below and contact APNN before trying again.'
   }catch{
     $('result').textContent='We could not confirm the result'
@@ -259,6 +392,13 @@ async function checkout(){
   }
   $('ref').textContent='Reference · '+id
   show(3)
+}
+function setBusy(state){
+  busy=state
+  form.setAttribute('aria-busy',String(busy))
+  for(const x of all('#reviewStep input'))x.disabled=busy||!!renewalSource
+  $('changePayment').disabled=busy
+  updateButtons()
 }
 function validate(){
   for(const x of $(stages[step]).querySelectorAll('input,textarea,select')){
@@ -275,13 +415,16 @@ function validate(){
 form.noValidate=true
 form.onsubmit=async event=>{
   event.preventDefault()
-  if(busy||locked||step===3||!validate())return
+  if(busy||locked||renewalSource||step===3||!validate())return
   if(step<2)return show(step+1)
-  busy=true
-  form.inert=true
+  error('')
+  setBusy(true)
   try{await checkout()}catch{error('The test payment could not start. Please check your payment method.')}
-  finally{form.inert=false;busy=false}
+  finally{setBusy(false)}
 }
+$('retrySquare').onclick=()=>openPayment(plan())
+$('changePayment').onclick=()=>{clearRenewal();updateAuthorization();$('cardTitle').scrollIntoView({block:'center'})}
+$('methodChoice').onchange=updateAuthorization
 $('prev').onclick=()=>show(step-1)
 $('save').onclick=$('download').onclick=download
 $('upload').onchange=upload
@@ -299,6 +442,10 @@ async function rows(path){
   return r.json()
 }
 async function start(){
+  if(!local && new URLSearchParams(location.search).has('pilot') && !sandbox){
+    $('group').replaceChildren(new Option('Sandbox unavailable',''))
+    return error('The APNN test checkout is unavailable at this address. Check the invitation link.')
+  }
   $('test').hidden=false
   $('test').textContent=local?'Local demo · Fictional businesses only. Payments and email are simulated.':
     sandbox?'Square Sandbox · Test cards only. No funds are transferred.':
