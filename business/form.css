@@ -85,3 +85,10 @@ fieldset,.pair,.dish,.workspace>*{min-width:0}
   #reader {padding:16px}
   #signup .buttons .quiet {white-space:nowrap}
 }
+
+#pilotEntry{border:1px solid #c1d4e2;border-left:4px solid #225879;border-radius:10px;background:#f2f8fb;padding:16px 18px;margin-bottom:24px}
+#pilotEntry strong{font-size:17px;color:#123554}
+#pilotEntry p{font-size:15px;line-height:1.45;margin:5px 0 12px}
+#startPilot{background:#102c44;color:white;min-height:46px;max-width:100%;font-size:15px;white-space:normal;text-align:center;padding:12px 16px}
+#startPilot:hover{background:#214f74}
+#startPilot:disabled{opacity:.7}

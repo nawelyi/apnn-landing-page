@@ -1,3 +1,4 @@
+import {pilotSelection} from './pilot-selection.js'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {quote, businessDate, cents, dollars} from './pricing.js?v=monthly-2'
 import {pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js'
@@ -8,11 +9,14 @@ const fields = ['name','address','phone','hours','description','website','logo_u
 const labels = {directory:'Business Directory', hiring:'Now Hiring', weekend:'Weekend Specials', bid:'Top Spot inquiry'}
 const stages = ['categoryStep','profileStep','reviewStep','finish']
 const local = location.origin==='http://127.0.0.1:55174'
-const sandbox = window.top===window && window.isSecureContext && pilotEnabled(location.href,squareSandbox)
+let sandbox = window.top===window && window.isSecureContext && pilotEnabled(location.href,squareSandbox)
 const lab = sandbox && labView(location.href,squareSandbox)
-const invitation = sandbox && !lab
-const test = local || sandbox
-const api = local ? {api:'http://127.0.0.1:55321',key:'sb_publishable_apnn_local'} : sandbox ? squareSandbox : reader
+let invitation = sandbox && !lab
+let test = local || sandbox
+let api = local ? {api:'http://127.0.0.1:55321',key:'sb_publishable_apnn_local'} : sandbox ? squareSandbox : reader
+const pilotUrl = new URL('?pilot=sandbox',location.href)
+const offerPilot = !test && window.top===window && window.isSecureContext &&
+  !new URLSearchParams(location.search).has('pilot') && pilotEnabled(pilotUrl,squareSandbox)
 const services = ()=>all('[name=service]:checked').map(x=>x.value)
 const form = $('signup')
 let groups=[], categories=[], rates=[], catalog, step=0, card, busy=false, locked=false
@@ -45,11 +49,11 @@ function showPrice(){
   $('eligibility').textContent=q.reason || (q.today ?
     (sandbox?'Square Sandbox':'Test checkout')+' · '+dollars(q.today)+' today. '+schedule(q,businessDate()):'')
   $('finishLabel').hidden=!canSubmit()
-  $('reviewLabel').textContent=q.today?'3 · Review & pay':test?'3 · Review':'3 · Contact'
+  $('reviewLabel').textContent=q.today?'3 · Review & pay':'3 · Review'
   box.replaceChildren()
   if(!category()) return box.append(node('p','Choose a category to see your plan.'))
   box.append(node('p',category().name),node('p',services().map(x=>labels[x]).join(' + ')))
-  if(q.reason) return box.append(node('p',q.reason))
+  if(q.reason) return box.append(node('p',!test && offerPilot ? 'Ask APNN for a quote or use your invitation to preview test pricing.' : q.reason))
   box.append(node('strong',dollars(q.today)),node('p',step===3?'Initial test amount':'Due today · test only'),
     line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),
     node('p',schedule(q,businessDate())))
@@ -175,6 +179,7 @@ function show(n){
   if(step===2 && n!==2)closePayment()
   error('')
   step=n
+  if(!test && offerPilot)$('startPilot').textContent=n===2?'Continue to Square test checkout →':'Use Square test checkout →'
   stages.forEach((id,i)=>$(id).hidden=i!==n)
   all('.steps span').forEach((el,i)=>i===n?el.setAttribute('aria-current','step'):el.removeAttribute('aria-current'))
   $('prev').hidden=n===0||n===3
@@ -209,7 +214,8 @@ function review(){
   $('contact').hidden=test
   $('accept').checked=$('recurring').checked=false
   $('signature').value=''
-  if(!canSubmit())$('instructions').textContent=q.reason+(test?' Use Back to change your selection. Nothing was submitted.':'')
+  if(!test && offerPilot)$('instructions').textContent='You can request a quote by email below. Invited testers can continue to Square above without re-entering this listing.'
+  else if(!canSubmit())$('instructions').textContent=q.reason+(test?' Use Back to change your selection. Nothing was submitted.':'')
   else if(q.interest)$('instructions').textContent='This inquiry carries no charges.'
   else $('instructions').textContent=lab?.simulated?lab.banner:'Your listing will be reviewed before publication. No real funds will be transferred.'
   if(!test)inquiry()
@@ -476,21 +482,27 @@ form.oninput=event=>{
   if(step===0)showPrice()
   else if(step===1)display()
 }
-async function rows(path){
-  const r=await fetch(api.api+'/rest/v1/'+path,{headers:{apikey:api.key},cache:'no-store',signal:AbortSignal.timeout(15000)})
+async function rows(source,path){
+  const r=await fetch(source.api+'/rest/v1/'+path,{headers:{apikey:source.key},cache:'no-store',signal:AbortSignal.timeout(15000)})
   if(!r.ok)throw Error()
   return r.json()
 }
-async function start(){
-  const params=new URLSearchParams(location.search)
-  if(!local && (params.has('pilot') || squareSandbox?.localLab || squareSandbox?.sandboxSite) && !sandbox){
-    $('group').replaceChildren(new Option('Sandbox unavailable',''))
-    return error('The APNN test checkout is unavailable at this address. Check the invitation link.')
-  }
+async function loadDirectory(source,withPricing){
+  const read=path=>rows(source,path)
+  const [gs,cs,billing,tiers]=await Promise.all([read('directory_groups?select=id,name,fields,visible&order=position.asc'),
+    read('directory_categories?select=id,name,group_id,visible&order=position.asc'),
+    withPricing?read('business_catalog?select=*'):[],withPricing?read('business_category_rates?select=*'):[]])
+  const categories=cs.filter(c=>c.visible)
+  const groups=gs.filter(g=>g.visible && g.name.toLowerCase()!=='hiring directory' && categories.some(c=>c.group_id===g.id))
+  if(!groups.length||withPricing&&!billing.length)throw Error()
+  return {groups,categories,catalog:billing[0],rates:tiers}
+}
+function configureMode(){
   $('test').hidden=false
   $('test').textContent=lab?lab.banner:
     local?'Local demo · Fictional businesses only. Payments and email are simulated.':
     sandbox?'Private test · Use fictional business details, your invited email and the Square test card shown at checkout. No real charges.':
+    offerPilot?'Request a quote by email or use an invitation to try Square. Real payments are off.':
     'Inquiries only · Online checkout is not available on this page. Preview your listing and email APNN for a quote.'
   $('emailHelp').textContent=lab?'Use a test address such as owner@example.test.':test?'Use the approved test email.':'Use the email you want to manage this listing with.'
   if(sandbox){
@@ -505,6 +517,63 @@ async function start(){
     $('signup').autocomplete='off'
     for(const link of document.querySelectorAll('a[href="../"]'))link.href='../?pilot=sandbox'
   }
+}
+function installDirectory(directory){
+  groups=directory.groups
+  categories=directory.categories
+  catalog=directory.catalog
+  rates=directory.rates
+  $('pilotEntry').hidden=test || !offerPilot
+  $('reader').hidden=true
+  $('group').replaceChildren(new Option('Choose a group',''),...groups.map(g=>new Option(g.name,g.id)))
+  $('import').hidden=!test || invitation
+  $('billingHelp').hidden=$('quoteHelp').hidden=!test
+  $('next').disabled=false
+  $('sample').disabled=!lab
+}
+$('startPilot').onclick=async()=>{
+  if(!offerPilot || test || busy || locked || step===3)return
+  error('')
+  const button=$('startPilot')
+  const label=button.textContent
+  button.textContent='Loading test checkout…'
+  button.disabled=true
+  busy=true
+  form.inert=true
+  try{
+    const directory=await loadDirectory(squareSandbox,true)
+    const selection=pilotSelection(directory,group(),category())
+    if(!selection)throw Error('unmatched')
+    const extra=new Map(all('#extra input').map(x=>[x.dataset.field,x.value]))
+    // Keep the draft in the current DOM. Only the mode goes in the URL.
+    history.replaceState(null,'',pilotUrl)
+    sandbox=invitation=test=true
+    api=squareSandbox
+    configureMode()
+    installDirectory(directory)
+    $('group').value=selection.groupId
+    selectGroup()
+    $('category').value=selection.categoryId
+    for(const input of all('#extra input'))input.value=extra.get(input.dataset.field) ?? ''
+    selectCategory()
+  }catch(err){
+    error(err.message==='unmatched'?'This category does not match the test directory. Your listing is still here. Choose a different category or request a quote.':'Square test checkout could not open. Please try again. Nothing was submitted.')
+    return
+  }finally{
+    form.inert=false
+    busy=false
+    button.disabled=false
+    button.textContent=label
+  }
+  show(step)
+}
+async function start(){
+  const params=new URLSearchParams(location.search)
+  if(!local && (params.has('pilot') || squareSandbox?.localLab || squareSandbox?.sandboxSite) && !sandbox){
+    $('group').replaceChildren(new Option('Sandbox unavailable',''))
+    return error('The APNN test checkout is unavailable at this address. Check the invitation link.')
+  }
+  configureMode()
   if(lab){
     $('sample').hidden=false
     if(!lab.simulated){
@@ -517,20 +586,7 @@ async function start(){
       $('emailHelp').textContent='This Square Sandbox test uses the approved test account shown here.'
     }
   }
-  const [gs,cs,billing,tiers]=await Promise.all([rows('directory_groups?select=id,name,fields,visible&order=position.asc'),
-    rows('directory_categories?select=id,name,group_id,visible&order=position.asc'),
-    test?rows('business_catalog?select=*'):[],test?rows('business_category_rates?select=*'):[]])
-  categories=cs.filter(c=>c.visible)
-  groups=gs.filter(g=>g.visible && g.name.toLowerCase()!=='hiring directory' && categories.some(c=>c.group_id===g.id))
-  if(!groups.length||test&&!billing.length)throw Error()
-  catalog=billing[0]
-  rates=tiers
-  $('reader').hidden=true
-  $('group').replaceChildren(new Option('Choose a group',''),...groups.map(g=>new Option(g.name,g.id)))
-  $('import').hidden=!test || invitation
-  $('billingHelp').hidden=$('quoteHelp').hidden=!test
-  $('next').disabled=false
-  $('sample').disabled=!lab
+  installDirectory(await loadDirectory(api,test))
   showPrice()
   if(lab && params.get('example')==='restaurant')await upload(true,true)
 }

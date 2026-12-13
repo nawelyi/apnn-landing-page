@@ -8,8 +8,8 @@
   style-src 'self' 'unsafe-inline' https://sandbox.web.squarecdn.com https://pay.google.com;
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
-<link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=monthly-2"></script></head>
+<link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css?v=entry-1"><link rel="icon" href="../assets/logo.webp">
+<script type="module" src="./form.js?v=entry-1"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
@@ -18,6 +18,11 @@
 <p role="alert" id="error" tabindex="-1" hidden></p>
 <div class="workspace">
 <form id="signup">
+<section id="pilotEntry" hidden aria-labelledby="entryTitle">
+  <strong id="entryTitle">Have an APNN test invitation?</strong>
+  <p id="entryInfo">Use fictional details and your invited email. You’ll need your private code to submit. No real charges.</p>
+  <button id="startPilot" type="button" class="btn" aria-describedby="entryInfo">Use Square test checkout →</button>
+</section>
 <section id="categoryStep">
 <h2>Where should customers find you?</h2><p>Pick your main business activity. Choose a service below to see what’s included.</p>
 <button id="sample" hidden type="button" class="quiet" disabled>Try a sample restaurant →</button>
