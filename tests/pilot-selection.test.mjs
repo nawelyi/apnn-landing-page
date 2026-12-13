@@ -9,7 +9,7 @@ const pilot={
   categories:[{...category,group_id:'other',id:'wrong'},{...category,group_id:'test',id:'right'}]
 }
 
-test('an invitation can be used before selection, during listing or on review',()=>{
+test('the demo can be opened before selection, during listing or on review',()=>{
   assert.deepEqual(pilotSelection(pilot),{groupId:'',categoryId:''})
   assert.deepEqual(pilotSelection(pilot,group),{groupId:'test',categoryId:''})
   assert.deepEqual(pilotSelection(pilot,group,category),{groupId:'test',categoryId:'right'})

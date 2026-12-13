@@ -48,7 +48,7 @@ test('the connected Square lab opens directly from List your business only with 
   assert.equal(pilotEnabled(origin+'/business/?pilot=live',lab),false)
   assert.equal(pilotEnabled(origin+'/business/?pilot=sandbox&pilot=sandbox',lab),false)
 })
-test('a dedicated HTTPS sandbox can omit the query parameter and still needs a private invitation',()=>{
+test('a dedicated HTTPS sandbox can omit the query parameter and still rejects live configuration',()=>{
   const pilot={...config,origin:'https://pilot.example.test',sandboxSite:true}
   assert.equal(pilotEnabled(pilot.origin+'/business/',pilot),true)
   assert.equal(localLab(pilot.origin,pilot),false)
@@ -89,13 +89,13 @@ test('checkout sends the payment token and listing once and only recognizes a ma
     agreement:{signature:'Test',accepted:true,recurring:true},source_id:'cnon:card-nonce-ok'}
   for(const site of [lab,config]){
     let requests=0
-    const receipt=await postCheckout(site,body,'test-code',async(url,options)=>{
+    const receipt=await postCheckout(site,body,async(url,options)=>{
       requests++
       assert.equal(url,site.api+'/functions/v1/apnn-square/checkout')
       assert.equal(options.method,'POST')
       assert.equal(options.credentials,'omit')
       assert.equal(options.redirect,'error')
-      assert.equal(options.headers['x-apnn-pilot'],site.localLab?undefined:'test-code')
+      assert.equal(options.headers['x-apnn-pilot'],undefined)
       assert.deepEqual(JSON.parse(options.body),body)
       return Response.json({id:body.request_id,status:'paid'})
     })
@@ -104,10 +104,11 @@ test('checkout sends the payment token and listing once and only recognizes a ma
   }
   for(const response of [Response.json({id:crypto.randomUUID(),status:'paid'}),
     Response.json({id:body.request_id,status:'unknown'}),new Response(null,{status:500})]){
-    await assert.rejects(postCheckout(lab,body,undefined,async()=>response),/Unconfirmed order/)
+    await assert.rejects(postCheckout(lab,body,async()=>response),/Unconfirmed order/)
   }
-  const blocked=await postCheckout(config,body,'invalid',async()=>new Response(null,{status:403}))
+  const blocked=await postCheckout(config,body,async()=>new Response(null,{status:403}))
   assert.equal(blocked.status,'forbidden')
+  assert.equal((await postCheckout(config,body,async()=>new Response(null,{status:429}))).status,'limited')
 })
 test('the first renewal starts next calendar month, including short months',()=>{
   assert.equal(calendarDate(renewalDate('2026-12-12')),'January 12, 2027')
@@ -169,13 +170,13 @@ test('Square SDK mounts only one card iframe per review and no wallet on local o
   assert.equal(await attachWallet('apple_pay',payments,{...wallets,applePayDomainVerified:true},49800,target),undefined)
   assert.ok(await attachWallet('google_pay',payments,wallets,49800,target))
 })
-test('checkout contains only a Square mount, CSP, separate recurring authorization and a protected pilot code',()=>{
+test('checkout contains only a Square mount, CSP, separate recurring authorization and no invitation gate',()=>{
   const html=readFileSync(new URL('../business/index.html',import.meta.url),'utf8')
   assert.match(html,/Content-Security-Policy/)
   assert.match(html,/https:\/\/sandbox.web.squarecdn.com/)
   assert.doesNotMatch(html,/https:\/\/web.squarecdn.com|name="(?:cvv|cvc|card_number)"|autocomplete="cc-/)
   assert.match(html,/id="card" role="group"/)
-  assert.match(html,/id="pilot" type="password"/)
+  assert.doesNotMatch(html,/id="pilot"|invitation code|private code/i)
   assert.match(html,/id="autopay" required/)
   const js=readFileSync(new URL('../business/form.js',import.meta.url),'utf8')
   const draft=js.slice(js.indexOf('function draft()'),js.indexOf('async function upload('))
@@ -184,19 +185,17 @@ test('checkout contains only a Square mount, CSP, separate recurring authorizati
   assert.doesNotMatch(js,/localStorage|sessionStorage|console\./)
 })
 
-test('owner check requires a pilot code, transmits no other form fields and fails closed',async()=>{
+test('owner check allows direct guest checkout, transmits no other form fields and fails closed',async()=>{
   const {checkOwnerEmail}=await import('../business/square.js')
-  const code='a'.repeat(64)
   const address='owner@food.shop'
   const cfg={api:'https://example.invalid',key:'public'}
-  assert.equal(await checkOwnerEmail(cfg,address,'',()=>assert.fail()),'code')
-  for(const [status,expected] of [[200,'ok'],[403,'code'],[422,'email']]){
-    assert.equal(await checkOwnerEmail(cfg,address,code,async(url,options)=>{
+  for(const [status,expected] of [[200,'ok'],[429,'limited'],[422,'email']]){
+    assert.equal(await checkOwnerEmail(cfg,address,async(url,options)=>{
       assert.equal(url,cfg.api+'/functions/v1/apnn-square/owner-email')
-      assert.equal(options.headers['x-apnn-pilot'],code)
+      assert.equal(options.headers['x-apnn-pilot'],undefined)
       assert.deepEqual(JSON.parse(options.body),{email:address})
       return Response.json({eligible:status===200},{status})
     }),expected)
   }
-  await assert.rejects(checkOwnerEmail(cfg,address,code,async()=>Response.json({})))
+  await assert.rejects(checkOwnerEmail(cfg,address,async()=>Response.json({})))
 })

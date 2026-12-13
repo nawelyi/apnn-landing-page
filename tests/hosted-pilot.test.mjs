@@ -10,7 +10,7 @@ const path = name=>new URL(name,site)
 const read = name=>readFileSync(path(name),'utf8')
 const origin = 'https://'+read('CNAME').trim()
 
-test('the invite-only pilot is isolated from the APNN editorial project',()=>{
+test('the limited guest pilot is isolated from the APNN editorial project',()=>{
   assert.equal(pilot.origin,origin)
   assert.equal(pilot.api,'https://xjytnzhlqnrfswhaamvg.supabase.co')
   assert.notEqual(pilot.api,reader.api)
@@ -23,7 +23,7 @@ test('the invite-only pilot is isolated from the APNN editorial project',()=>{
   assert.doesNotMatch(read('business/config.js'),/sk_live|sb_secret_|[a-f0-9]{64}|@example[.]test/)
 })
 
-test('all List Your Business links keep the private test mode only when requested',()=>{
+test('all List Your Business links keep the demo mode only when requested',()=>{
   const html = read('index.html')
   for(const query of ['', '?pilot=sandbox','?pilot=live','?pilot=sandbox&pilot=live','?pilot=sandbox&code=ignore']){
     const links=[...html.matchAll(/<a [^>]*href="(business\/)"/g)].map(m=>({href:m[1]}))

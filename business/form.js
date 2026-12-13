@@ -1,7 +1,7 @@
 import {pilotSelection} from './pilot-selection.js'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {quote, businessDate, cents, dollars} from './pricing.js?v=monthly-2'
-import {checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=owner-1'
+import {checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=guest-2'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -11,7 +11,7 @@ const stages = ['categoryStep','profileStep','reviewStep','finish']
 const local = location.origin==='http://127.0.0.1:55174'
 let sandbox = window.top===window && window.isSecureContext && pilotEnabled(location.href,squareSandbox)
 const lab = sandbox && labView(location.href,squareSandbox)
-let invitation = sandbox && !lab
+let hostedDemo = sandbox && !lab
 let test = local || sandbox
 let api = local ? {api:'http://127.0.0.1:55321',key:'sb_publishable_apnn_local'} : sandbox ? squareSandbox : reader
 const pilotUrl = new URL('?pilot=sandbox',location.href)
@@ -53,7 +53,7 @@ function showPrice(){
   box.replaceChildren()
   if(!category()) return box.append(node('p','Choose a category to see your plan.'))
   box.append(node('p',category().name),node('p',services().map(x=>labels[x]).join(' + ')))
-  if(q.reason) return box.append(node('p',!test && offerPilot ? 'Ask APNN for a quote or use your invitation to preview test pricing.' : q.reason))
+  if(q.reason) return box.append(node('p',!test && offerPilot ? 'Ask APNN for a quote or try Square to preview test pricing.' : q.reason))
   box.append(node('strong',dollars(q.today)),node('p',step===3?'Initial test amount':'Due today · test only'),
     line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),
     node('p',schedule(q,businessDate())))
@@ -209,12 +209,12 @@ function review(){
   $('review').replaceChildren(node('p',value('name')+' · '+category().name),
     node('p','Account email · '+value('email')),node('p',services().map(x=>labels[x]).join(' + ')))
   $('checkout').hidden=!q.today
-  $('pilotCode').hidden=!invitation || !canSubmit()
+  if(hostedDemo && canSubmit())void verifyOwner()
   $('jump').hidden=!sandbox || !q.today
   $('contact').hidden=test
   $('accept').checked=$('recurring').checked=false
   $('signature').value=''
-  if(!test && offerPilot)$('instructions').textContent='You can request a quote by email below. Invited testers can continue to Square above without re-entering this listing.'
+  if(!test && offerPilot)$('instructions').textContent='You can request a quote by email below. You can continue to Square above without re-entering this listing.'
   else if(!canSubmit())$('instructions').textContent=q.reason+(test?' Use Back to change your selection. Nothing was submitted.':'')
   else if(q.interest)$('instructions').textContent='This inquiry carries no charges.'
   else $('instructions').textContent=lab?.simulated?lab.banner:'Your listing will be reviewed before publication. No real funds will be transferred.'
@@ -262,7 +262,6 @@ function closePayment(){
   $('walletButtons').replaceChildren()
   $('appleChoice').hidden=$('googleChoice').hidden=$('methodChoice').hidden=$('cardbox').hidden=true
   document.querySelector('[name=method][value=card]').checked=true
-  $('pilot').value=''
   resetEmailCheck()
 }
 async function openPayment(q){
@@ -374,7 +373,7 @@ async function payWallet(wallet){
 }
 const ownerMessages={
   email:'Use a valid business email separate from APNN staff. Select Back to change it. No payment was submitted.',
-  code:'Check the private test code from APNN. No payment was submitted.',
+  limited:'This demo has reached its submission limit. Try again later. No payment was submitted.',
   unavailable:'The email check could not complete. Please try again. No payment was submitted.',
   ok:'Business email accepted. New owners will get their password link after APNN approval.'
 }
@@ -389,22 +388,18 @@ async function verifyOwner(){
   const box=$('emailCheck')
   box.hidden=false
   box.textContent='Checking the business email…'
-  const state=await checkOwnerEmail(squareSandbox,value('email'),value('pilot')).catch(()=>'unavailable')
+  const state=await checkOwnerEmail(squareSandbox,value('email')).catch(()=>'unavailable')
   if(id!==emailCheckId)return false
   box.textContent=ownerMessages[state]
   if(state!=='ok' && busy)error(ownerMessages[state])
   return state==='ok'
-}
-$('pilot').oninput=()=>{
-  resetEmailCheck()
-  if(invitation && !busy && value('pilot').length===64)void verifyOwner()
 }
 async function checkout(){
   const q=plan(), d=draft()
   if(!canSubmit())return
   if(lab&&!labRecipientAllowed(d.email,approvedLabEmail))return error($('emailHelp').textContent)
   if(local&&!/@example\.(test|org|com)$/i.test(d.email))return error('Use an example.test address for this local test.')
-  if(invitation && !await verifyOwner())return
+  if(hostedDemo && !await verifyOwner())return
   if(!q.interest && value('today')!==businessDate())return refreshAgreement()
   let token=''
   if(q.today && sandbox){
@@ -423,9 +418,12 @@ async function submitOrder(d,payment){
     profile:d.profile,...payment}
   locked=true
   try{
-    const request=postCheckout(api,body,invitation?value('pilot'):undefined)
-    $('pilot').value=''
-    const data=await request
+    const data=await postCheckout(api,body)
+    if(data.status==='limited'){
+      locked=false
+      clearRenewal()
+      return error(ownerMessages.limited)
+    }
     if(data.status==='ineligible'){
       locked=false
       clearRenewal()
@@ -434,7 +432,7 @@ async function submitOrder(d,payment){
     if(data.status==='forbidden'){
       locked=false
       clearRenewal()
-      return error(lab?'Only local test orders with an @example.test account are allowed. No order was confirmed.':'Check your private test code. No order was confirmed.')
+      return error(lab?'Only local test orders with an @example.test account are allowed. No order was confirmed.':'Checkout is unavailable. No order was confirmed.')
     }
     $('result').textContent={paid:'Test payment received',interest:'Test inquiry received',manual_review:'APNN review required',processing:'Payment being checked'}[data.status]
     if(lab){
@@ -448,7 +446,7 @@ async function submitOrder(d,payment){
         'After approval, a new owner can set a password from the test invitation for '+d.email+'. No real charge or external email was sent.'
     }else if(data.status==='paid'){
       $('message').textContent='APNN received your test listing for review. No money moved. Once approved, a new owner sets a password from an invitation sent to the account email. Returning owners use their current password.'
-      if(invitation){
+      if(hostedDemo){
         $('message').textContent='Your test payment was confirmed. APNN will review your listing before publishing it. After approval, new owners receive an email to set their password. Returning owners keep their password. Open Settings → Business Login in the test app.'
         $('labReview').textContent='Open the APNN test app ↗'
         $('labReview').href='/pilot/app/'
@@ -536,8 +534,8 @@ function configureMode(){
   $('test').hidden=false
   $('test').textContent=lab?lab.banner:
     local?'Local demo · Fictional businesses only. Payments and email are simulated.':
-    sandbox?'Private test · Use fictional business details, a business email you control and the Square test card shown at checkout. No real charges.':
-    offerPilot?'Request a quote by email or use an invitation to try Square. Real payments are off.':
+    sandbox?'Demo · Use fictional details, your business email and the test card below. APNN will receive your submission for review. No real charges.':
+    offerPilot?'Request a quote by email or try the Square demo. Real payments are off.':
     'Inquiries only · Online checkout is not available on this page. Preview your listing and email APNN for a quote.'
   $('emailHelp').textContent=lab?'Use a test address such as owner@example.test.':test?'Use the approved test email.':'Use the email you want to manage this listing with.'
   if(sandbox){
@@ -545,7 +543,7 @@ function configureMode(){
     $('signature').placeholder='Use a fictional name'
     $('testCard').hidden=false
   }
-  if(invitation){
+  if(hostedDemo){
     document.title='Test listing · Square Sandbox | APNN'
     $('emailHelp').textContent='Use a business email you can access, separate from APNN staff. After approval, new owners receive a link to set their password. Returning owners keep their current password.'
     $('email').placeholder='Business account email'
@@ -561,7 +559,7 @@ function installDirectory(directory){
   $('pilotEntry').hidden=test || !offerPilot
   $('reader').hidden=true
   $('group').replaceChildren(new Option('Choose a group',''),...groups.map(g=>new Option(g.name,g.id)))
-  $('import').hidden=!test || invitation
+  $('import').hidden=!test || hostedDemo
   $('billingHelp').hidden=$('quoteHelp').hidden=!test
   $('next').disabled=false
   $('sample').disabled=!lab
@@ -582,7 +580,7 @@ $('startPilot').onclick=async()=>{
     const extra=new Map(all('#extra input').map(x=>[x.dataset.field,x.value]))
     // Keep the draft in the current DOM. Only the mode goes in the URL.
     history.replaceState(null,'',pilotUrl)
-    sandbox=invitation=test=true
+    sandbox=hostedDemo=test=true
     api=squareSandbox
     configureMode()
     installDirectory(directory)
@@ -606,7 +604,7 @@ async function start(){
   const params=new URLSearchParams(location.search)
   if(!local && (params.has('pilot') || squareSandbox?.localLab || squareSandbox?.sandboxSite) && !sandbox){
     $('group').replaceChildren(new Option('Sandbox unavailable',''))
-    return error('The APNN test checkout is unavailable at this address. Check the invitation link.')
+    return error('The APNN test checkout is unavailable at this address. Open the demo from the APNN home page.')
   }
   configureMode()
   if(lab){

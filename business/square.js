@@ -48,13 +48,13 @@ export function pilotEnabled(url, config) {
   } catch { return false }
 }
 
-export async function postCheckout(config,body,pilotCode,send=fetch) {
+export async function postCheckout(config,body,send=fetch) {
   const headers={'Content-Type':'application/json',apikey:config.key}
-  if(!config.localLab && pilotCode!==undefined)headers['x-apnn-pilot']=pilotCode
   const response=await send(config.api+'/functions/v1/apnn-square/checkout',{
     method:'POST',headers,body:JSON.stringify(body),redirect:'error',
     cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)
   })
+  if(response.status===429)return {status:'limited'}
   if(response.status===403)return {status:'forbidden'}
   if(response.status===422)return {status:'ineligible'}
   if(!response.ok)throw Error('Unconfirmed order')
@@ -172,15 +172,14 @@ export function walletPayload(method,walletSource,renewalSource,agreement) {
   return {payment_method:method,source_id:walletSource,recurring_source_id:renewalSource,agreement}
 }
 
-// A valid pilot code is required even to check eligibility. Never send card,
+// Check eligibility in the reviewed demo. Never send card,
 // signature, menu or account details beyond the email to this route.
-export async function checkOwnerEmail(config,email,code,send=fetch){
-  if(!/^[0-9a-f]{64}$/i.test(code))return 'code'
+export async function checkOwnerEmail(config,email,send=fetch){
   const response=await send(config.api+'/functions/v1/apnn-square/owner-email',{
-    method:'POST',headers:{'Content-Type':'application/json',apikey:config.key,'x-apnn-pilot':code},
+    method:'POST',headers:{'Content-Type':'application/json',apikey:config.key},
     body:JSON.stringify({email}),redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)
   })
-  if(response.status===403)return 'code'
+  if(response.status===429)return 'limited'
   if(response.status===422)return 'email'
   if(!response.ok || (await response.json()).eligible!==true)throw Error('Unable to verify the business email.')
   return 'ok'

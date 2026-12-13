@@ -39,10 +39,10 @@ if (location.origin === 'https://ascensionparishnewsnow.net' &&
   for (const link of document.querySelectorAll('a[href="business/"]')) link.href='business/?pilot=sandbox'
   const notice=document.createElement('div')
   notice.className='pilot-notice'
-  notice.textContent='Private listing test · Square Sandbox · No real charges'
+  notice.textContent='Listing demo · Square Sandbox · No real charges'
   document.querySelector('#home').before(notice)
   document.querySelector('.sales .start img').remove()
   document.querySelector('.sales h3').textContent='Test a listing'
-  document.querySelector('.sales p').textContent='Have your APNN invitation code ready. Use fictional business details and the test card provided at checkout.'
+  document.querySelector('.sales p').textContent='Use fictional details and the test card provided at checkout. Your submission goes to the APNN review team.'
   document.querySelector('.sales li:last-child').textContent='Review your monthly plan and submit a test payment. Cancel anytime.'
 }

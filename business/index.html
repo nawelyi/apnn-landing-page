@@ -9,7 +9,7 @@
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css?v=entry-1"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=owner-1"></script></head>
+<script type="module" src="./form.js?v=guest-2"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
@@ -19,8 +19,8 @@
 <div class="workspace">
 <form id="signup">
 <section id="pilotEntry" hidden aria-labelledby="entryTitle">
-  <strong id="entryTitle">Have an APNN test invitation?</strong>
-  <p id="entryInfo">Use fictional details and a business email you control. You’ll need your private code to submit. No real charges.</p>
+  <strong id="entryTitle">Want to try the checkout?</strong>
+  <p id="entryInfo">Use fictional details and a business email you control. Test payments go to the APNN review team. No real charges.</p>
   <button id="startPilot" type="button" class="btn" aria-describedby="entryInfo">Use Square test checkout →</button>
 </section>
 <section id="categoryStep">
@@ -63,7 +63,6 @@
 <section id="reviewStep" hidden>
 <h2 id="reviewHeading">Review your listing</h2><div id="review"></div>
 <a id="jump" class="quiet" href="#cardbox" hidden>Go to Square card fields ↓</a>
-<label id="pilotCode" hidden>Private test invitation code<input id="pilot" type="password" pattern="[a-fA-F0-9]{64}" maxlength="64" autocapitalize="none" spellcheck="false" autocomplete="off" aria-describedby="pilotHelp" required><small id="pilotHelp">Enter the 64-character code from APNN. Never enter a Square password.</small></label>
 <p hidden id="emailCheck" role="status"></p>
 <div id="checkout" hidden>
 <details open><summary>APNN service agreement</summary><p id="terms" tabindex="0"></p></details>
