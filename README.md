@@ -16,6 +16,8 @@ With the WCM repository next to this one and its lab dependencies installed, run
 
 ## Private sandbox
 
+New plans renew month to month until canceled. The initial test payment includes any one-time onboarding fee and the first month. The first renewal starts one calendar month later. For a combined Directory and Weekend Specials plan, cancellation covers both services. Business owners can open **My Business → Billing**, select their plan and confirm cancellation. A cancellation request does not automatically issue a refund. Check the refreshed status and any effective date before assuming renewals have stopped.
+
 Open [the test home page](https://ascensionparishnewsnow.net/?pilot=sandbox) and choose **List Your Business** or go directly to [the private test form](https://ascensionparishnewsnow.net/business/?pilot=sandbox). Each step uses the isolated pilot database. Enter fictional details, the invited email and the private code provided separately. Select an eligible plan to see **Review & pay**, the agreement, the payment schedule and Square’s test fields. Use only the fictional card shown there. The test URL does not grant checkout or administrative privileges.
 
 After a confirmed test payment, a publisher can open [paid applications](https://ascensionparishnewsnow.net/pilot/wcm/#BusinessApplications?status=paid) in the test WCM. Use the same application reference shown on the receipt. Approval and delivery of an invitation are separate steps. New owners set their password via the private invitation and then use [Business sign in](https://ascensionparishnewsnow.net/pilot/wcm/#My%20Business). Check the notice status separately before assuming that a notification reached the recipient.

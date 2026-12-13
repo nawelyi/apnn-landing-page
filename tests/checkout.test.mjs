@@ -9,20 +9,36 @@ const catalog = {
   setup_directory:39900, directory:9900, premium_directory:29900, weekend:4900,
   setup_hiring:19900, hiring_first:9900, hiring_renewal:5999
 }
-test('One setup fee and twelve months, with month one in checkout',()=>{
+test('One setup fee and the first month at checkout, followed by monthly renewal until cancellation',()=>{
   const basic=quote(catalog,['directory'],'standard',false)
-  assert.deepEqual(basic,{setup:39900,first:9900,monthly:9900,today:49800,renewals:11})
-  assert.equal(basic.today+basic.monthly*basic.renewals,catalog.setup_directory+12*catalog.directory)
-  assert.equal(quote(catalog,['directory'],'premium',false).today,69800)
+  assert.deepEqual(basic,{setup:39900,first:9900,monthly:9900,today:49800,renewals:null})
+  const premium=quote(catalog,['directory'],'premium',false)
+  assert.deepEqual(premium,{setup:39900,first:29900,monthly:29900,today:69800,renewals:null})
+  for (const version of ['pilot-sandbox-1','lab-qa-1']) {
+    const old=quote({...catalog,version},['directory'],'standard',false)
+    assert.equal(old.today,undefined)
+    assert.match(old.reason,/month-to-month/)
+  }
+  assert.deepEqual(quote({...catalog,version:'pilot-monthly-2'},['directory'],'standard',false),basic)
 })
 test('An optional sponsorship inquiry does not change the plan',()=>{
   const both=quote(catalog,['directory','weekend','bid'],'standard',false)
   assert.equal(both.today,54700)
   assert.equal(both.monthly,14800)
+  assert.equal(both.renewals,null)
   assert.equal(quote(catalog,['bid']).interest,true)
 })
 test('Hiring alone bills a different amount after the first month',()=>{
   assert.deepEqual(quote(catalog,['hiring'],'review',false),{setup:19900,first:9900,monthly:5999,today:29800,renewals:null})
+})
+test('new business forms disclose monthly billing, cancellation and no duplicate first month',()=>{
+  const [site,form,logic]=['index.html','business/index.html','business/form.js'].map(file=>
+    readFileSync(new URL('../'+file,import.meta.url),'utf8'))
+  for (const page of [site,form])assert.match(page,/month to month\. cancel anytime/i)
+  assert.match(logic,/per month starting .*until canceled/)
+  assert.match(logic,/first month\. The onboarding fee is charged only once/)
+  assert.match(logic,/My Business → Billing/)
+  assert.doesNotMatch(form+logic+site,/12[- ]month|twelve month|11 more months|annual agreement|yearly commitment/i)
 })
 test('No online charges for existing, ambiguous or unavailable plans',()=>{
   for(const args of [[catalog,['directory'],'standard',true],[catalog,['weekend']],[catalog,['hiring','directory']],[catalog,['directory'],'review'],[null,['directory']],[{},['directory']],[catalog,[]]]){
@@ -32,7 +48,7 @@ test('No online charges for existing, ambiguous or unavailable plans',()=>{
 })
 test('checkout explains why a category or combination requires a quote',()=>{
   assert.match(quote(catalog,['directory'],'standard',true).reason,/existing listing/)
-  assert.match(quote(catalog,['directory','hiring'],'standard').reason,/different billing/)
+  assert.match(quote(catalog,['directory','hiring'],'standard').reason,/combined quote/)
   assert.match(quote(catalog,['weekend'],'standard').reason,/requires a directory listing/)
   assert.match(quote(catalog,['directory'],'unconfigured').reason,/confirm the price/)
   assert.match(quote(null,['directory'],'standard').reason,/inquiries only/)

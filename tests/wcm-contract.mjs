@@ -38,6 +38,7 @@ test('the public form and WCM agree on all 45 new-business tier and service comb
       assert.equal(r.total_cents,q.today??0,name)
       assert.equal(r.monthly_cents,q.monthly??0,name)
       if(q.today){
+        assert.equal(q.renewals,null,name)
         assert.equal(r.schedules[0].periods,q.renewals,name)
         assert.equal(r.schedules[0].start_date,renewalDate(agreement.start_date),name)
       }

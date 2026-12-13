@@ -1,5 +1,5 @@
 import {reader, squareSandbox} from './config.js?v=pilot-1'
-import {quote, businessDate, cents, dollars} from './pricing.js'
+import {quote, businessDate, cents, dollars} from './pricing.js?v=monthly-2'
 import {pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js'
 
 const $ = id=>document.getElementById(id)
@@ -55,8 +55,7 @@ function showPrice(){
     node('p',schedule(q,businessDate())))
 }
 function schedule(q,start){
-  return dollars(q.monthly)+' per month starting '+calendarDate(renewalDate(start))+
-    (q.renewals?' for '+q.renewals+' more months.':' until canceled.')
+  return dollars(q.monthly)+' per month starting '+calendarDate(renewalDate(start))+' until canceled.'
 }
 function profile(){
   const p=Object.fromEntries(fields.map(k=>[k,value(k)]))
@@ -220,8 +219,9 @@ function review(){
   $('terms').textContent=catalog.terms
   $('review').append(line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),line('Due today',dollars(q.today)))
   const scheduleBox=node('div','','payment-schedule')
-  scheduleBox.append(node('strong','Monthly payments'),node('p',schedule(q,value('today'))))
-  if(q.renewals) scheduleBox.append(line('12-month total',dollars(q.today+q.renewals*q.monthly)))
+  scheduleBox.append(node('strong','Month to month'),node('p',schedule(q,value('today'))),
+    node('p','Today’s payment covers the first month. The onboarding fee is charged only once.'),
+    node('p','Cancel anytime in My Business → Billing. Cancellation does not automatically refund earlier payments.'))
   $('review').append(scheduleBox)
   updateAuthorization()
   if(sandbox)openPayment(q)
@@ -234,7 +234,7 @@ function updateAuthorization(){
   $('cardTitle').textContent=wallet?'Card for monthly payments only':'Credit or debit card'
   $('authorization').textContent='I authorize APNN to charge '+dollars(q.today)+' today'+
     (wallet?' using '+wallet:' and save this card with Square')+
-    ' for this test. I agree to pay '+schedule(q,value('today'))
+    ' for this test. I agree to pay '+schedule(q,value('today'))+' I can cancel at any time.'
   updateButtons()
 }
 function clearRenewal(){

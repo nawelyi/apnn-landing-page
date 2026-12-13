@@ -9,7 +9,7 @@
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=pilot-1"></script></head>
+<script type="module" src="./form.js?v=monthly-2"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
@@ -24,9 +24,10 @@
 <label>Business group<select id="group" required><option value="">Loading groups…</option></select></label>
 <label>Directory category<select id="category" required><option value="">Select your group first</option></select></label>
 <fieldset><legend>Services</legend>
+<p><strong>Month to month. Cancel anytime.</strong> Your first payment includes month one and any one-time onboarding fee. After that, you pay only the monthly rate until you cancel.</p>
 <p id="billingHelp" hidden>For card checkout, choose Business Directory or Now Hiring. APNN provides a separate quote if you need both.</p>
-<label class="choice"><input type="checkbox" name="service" value="directory" checked><span>Business Directory<small>Your listing in the local directory. A 12-month agreement billed monthly.</small></span></label>
-<label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<small>Share weekly offers. Requires an active listing and a 12-month agreement.</small></span></label>
+<label class="choice"><input type="checkbox" name="service" value="directory" checked><span>Business Directory<small>Help local customers find your business and see your hours, services and contact details.</small></span></label>
+<label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<small>Share weekly offers. Requires an active listing. When added to your new listing, both services renew and cancel together.</small></span></label>
 <label class="choice"><input type="checkbox" name="service" value="hiring"><span>Now Hiring<small>Post job opportunities on a month-to-month plan.</small></span></label>
 <label class="choice"><input type="checkbox" name="service" value="bid"><span>Bid for the Top Spot<small>Express interest only. Any sponsorship must be agreed to separately in writing.</small></span></label>
 </fieldset><label class="check"><input type="checkbox" id="listed">I already have a listing or have paid an onboarding fee.</label>
@@ -34,7 +35,7 @@
 <details id="quoteHelp" hidden><summary>When do I need a quote?</summary>
 <ul>
   <li>APNN checks existing listings and previous setup fees to avoid duplicate charges.</li>
-  <li>Business Directory has a 12-month term. Now Hiring renews month to month. Selecting both requires a combined quote.</li>
+  <li>Business Directory and Now Hiring have different first-month and renewal prices. Ask APNN for a combined quote to avoid duplicate onboarding charges.</li>
   <li>Weekend Specials can be added to a new directory listing. On its own, APNN needs to verify your active listing first.</li>
   <li>Some categories need a price from APNN. A Top Spot bid records interest only and is priced separately.</li>
 </ul></details>
