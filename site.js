@@ -31,3 +31,18 @@ tabs.forEach(btn=>btn.onclick=()=>{
 })
 function reveal(){const el=document.getElementById(location.hash.slice(1));if(el?.tagName==='DETAILS')el.open=true}
 addEventListener('hashchange',reveal);reveal()
+
+// Preserve opt-in when a tester starts on the home page. Don't copy other
+// parameters into a checkout URL or change the ordinary public QR code.
+if (location.origin === 'https://ascensionparishnewsnow.net' &&
+    window.top === window && location.search === '?pilot=sandbox') {
+  for (const link of document.querySelectorAll('a[href="business/"]')) link.href='business/?pilot=sandbox'
+  const notice=document.createElement('div')
+  notice.className='pilot-notice'
+  notice.textContent='Private listing test · Square Sandbox · No real charges'
+  document.querySelector('#home').before(notice)
+  document.querySelector('.sales .start img').remove()
+  document.querySelector('.sales h3').textContent='Test a listing'
+  document.querySelector('.sales p').textContent='Have your APNN invitation code ready. Use fictional business details and the test card provided at checkout.'
+  document.querySelector('.sales li:last-child').textContent='Review the agreement and submit your test payment.'
+}

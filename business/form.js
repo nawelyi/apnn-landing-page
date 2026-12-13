@@ -1,4 +1,4 @@
-import {reader, squareSandbox} from './config.js'
+import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {quote, businessDate, cents, dollars} from './pricing.js'
 import {pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js'
 
@@ -407,7 +407,12 @@ async function submitOrder(d,payment){
       $('message').textContent=note+'Your test application is ready for review in the local APNN WCM. '+
         'After approval, a new owner can set a password from the test invitation for '+d.email+'. No real charge or external email was sent.'
     }else if(data.status==='paid'){
-      $('message').textContent='APNN will review your listing before publication. New owners set a password by invitation after approval. Existing owners keep their current sign-in.'
+      $('message').textContent='APNN received your test listing for review. No money moved. Once approved, a new owner sets a password from an invitation sent to the account email. Returning owners use their current password.'
+      if(invitation){
+        $('labReview').textContent='Business sign in after activation ↗'
+        $('labReview').href='/pilot/wcm/#My%20Business'
+        $('labReview').hidden=false
+      }
     }else{
       $('message').textContent=data.status==='interest'?'Sponsorship requires a separate agreement. No charge.':'Keep the reference below and contact APNN before trying again.'
     }
@@ -485,14 +490,22 @@ async function start(){
   $('test').hidden=false
   $('test').textContent=lab?lab.banner:
     local?'Local demo · Fictional businesses only. Payments and email are simulated.':
-    sandbox?'Square Sandbox · Test cards only. No funds are transferred.':
+    sandbox?'Private test · Use fictional business details, your invited email and the Square test card shown at checkout. No real charges.':
     'Inquiries only · Online checkout is not available on this page. Preview your listing and email APNN for a quote.'
   $('emailHelp').textContent=lab?'Use a test address such as owner@example.test.':test?'Use the approved test email.':'Use the email you want to manage this listing with.'
-  if(lab){
-    $('email').autocomplete='off'
-    $('signature').autocomplete='off'
+  if(sandbox){
+    for(const x of all('input[autocomplete]'))x.autocomplete='off'
     $('signature').placeholder='Use a fictional name'
     $('testCard').hidden=false
+  }
+  if(invitation){
+    document.title='Test listing · Square Sandbox | APNN'
+    $('emailHelp').textContent='Use the email from your APNN test invitation. You’ll need the private code to submit your test listing.'
+    $('email').placeholder='Invited test email'
+    $('signup').autocomplete='off'
+    for(const link of document.querySelectorAll('a[href="../"]'))link.href='../?pilot=sandbox'
+  }
+  if(lab){
     $('sample').hidden=false
     if(!lab.simulated){
       const file=await sampleRestaurant()
@@ -514,7 +527,7 @@ async function start(){
   rates=tiers
   $('reader').hidden=true
   $('group').replaceChildren(new Option('Choose a group',''),...groups.map(g=>new Option(g.name,g.id)))
-  $('import').hidden=!test
+  $('import').hidden=!test || invitation
   $('billingHelp').hidden=$('quoteHelp').hidden=!test
   $('next').disabled=false
   $('sample').disabled=!lab
