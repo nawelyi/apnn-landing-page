@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {
-  pilotEnabled, renewalDate, calendarDate, cardDetails,
+  pilotEnabled, localLab, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails,
   attachWallet, attachSquareCard, walletPayload, destroy
 } from '../business/square.js'
 
@@ -32,6 +32,82 @@ test('payments require opt-in, a matching secure site, a publishable key and a c
   for(const origin of ['http://localhost:55185','http://ascensionparishnewsnow.net']) {
     assert.equal(pilotEnabled(origin+path,{...local,origin}),false)
   }
+})
+test('the connected Square lab opens directly from List your business only with loopback configuration',()=>{
+  const origin='http://localhost:55184'
+  const lab={...config,origin,api:origin,wallets:false,localLab:true}
+  for(const query of ['','?example=restaurant','?pilot=sandbox']){
+    assert.equal(pilotEnabled(origin+'/business/'+query,lab),true)
+    assert.equal(localLab(origin,lab),true)
+  }
+  for(const config of [{...lab,localLab:false},{...lab,origin:'http://localhost:55185'},
+    {...lab,wallets:true},{...lab,api:'https://remote.supabase.co'},{...lab,api:'http://localhost:55185'}]){
+    assert.equal(pilotEnabled(origin+'/business/',config),false)
+    assert.equal(localLab(origin,config),false)
+  }
+  assert.equal(pilotEnabled(origin+'/business/?pilot=live',lab),false)
+  assert.equal(pilotEnabled(origin+'/business/?pilot=sandbox&pilot=sandbox',lab),false)
+})
+test('a dedicated HTTPS sandbox can omit the query parameter and still needs a private invitation',()=>{
+  const pilot={...config,origin:'https://pilot.example.test',sandboxSite:true}
+  assert.equal(pilotEnabled(pilot.origin+'/business/',pilot),true)
+  assert.equal(localLab(pilot.origin,pilot),false)
+  assert.equal(pilotEnabled(config.origin+'/business/',{...config,sandboxSite:true}),false)
+  assert.equal(pilotEnabled(pilot.origin+'/business/',{...pilot,localLab:true}),false)
+  assert.equal(pilotEnabled(pilot.origin+'/business/?pilot=live',pilot),false)
+  assert.equal(pilotEnabled(pilot.origin+'/business/',{...pilot,api:'http://127.0.0.1:55321'}),false)
+  assert.equal(pilotEnabled(pilot.origin+'/business/',{...pilot,appId:'sq0idp-mistake'}),false)
+})
+test('only the connected loopback lab offers a WCM link and distinguishes processing from simulation',()=>{
+  const origin='http://localhost:55184'
+  const lab={...config,origin,api:origin,wallets:false,localLab:true}
+  const simulated=labView(origin,lab)
+  assert.equal(simulated.simulated,true)
+  assert.match(simulated.banner,/Square Sandbox card form.*simulates payment.*local APNN WCM/)
+  assert.equal(simulated.reviewLink('apnn-id'),'http://127.0.0.1:55183/#BusinessApplications/apnn-id')
+  assert.equal(labView(origin,{...lab,processor:'square-sandbox'}).simulated,false)
+  assert.equal(labView(origin,{...lab,processor:'production'}).simulated,true)
+  assert.equal(labView(config.origin+path,config),null)
+  assert.equal(labView(config.origin+path,{...config,localLab:true}),null)
+  assert.equal(labView(origin,{...lab,api:config.api}),null)
+  assert.equal(labView(origin,{...lab,appId:'sq0idp-live'}),null)
+})
+test('lab customers must use a fictional non-staff email and match any approved Sandbox recipient',()=>{
+  const approved='one@example.test'
+  assert.equal(labRecipientAllowed(approved,approved),true)
+  assert.equal(labRecipientAllowed('another@example.test'),true)
+  assert.equal(labRecipientAllowed('another@example.test',approved),false)
+  for(const address of ['test@gmail.com','publisher@example.test','owner1@example.test','x@@example.test','review@example.test']){
+    assert.equal(labRecipientAllowed(address),false)
+  }
+})
+test('checkout sends the payment token and listing once and only recognizes a matching receipt',async()=>{
+  const origin='http://localhost:55184'
+  const lab={...config,origin,api:origin,wallets:false,localLab:true}
+  const body={request_id:crypto.randomUUID(),category_id:crypto.randomUUID(),email:'test@example.test',
+    services:['directory'],profile:{name:'Test',fields:{},menu:[{name:'Dish',price_cents:550,available:true}]},
+    agreement:{signature:'Test',accepted:true,recurring:true},source_id:'cnon:card-nonce-ok'}
+  for(const site of [lab,config]){
+    let requests=0
+    const receipt=await postCheckout(site,body,'test-code',async(url,options)=>{
+      requests++
+      assert.equal(url,site.api+'/functions/v1/apnn-square/checkout')
+      assert.equal(options.method,'POST')
+      assert.equal(options.credentials,'omit')
+      assert.equal(options.redirect,'error')
+      assert.equal(options.headers['x-apnn-pilot'],site.localLab?undefined:'test-code')
+      assert.deepEqual(JSON.parse(options.body),body)
+      return Response.json({id:body.request_id,status:'paid'})
+    })
+    assert.equal(receipt.status,'paid')
+    assert.equal(requests,1)
+  }
+  for(const response of [Response.json({id:crypto.randomUUID(),status:'paid'}),
+    Response.json({id:body.request_id,status:'unknown'}),new Response(null,{status:500})]){
+    await assert.rejects(postCheckout(lab,body,undefined,async()=>response),/Unconfirmed order/)
+  }
+  const blocked=await postCheckout(config,body,'invalid',async()=>new Response(null,{status:403}))
+  assert.equal(blocked.status,'forbidden')
 })
 test('the first renewal starts next calendar month, including short months',()=>{
   assert.equal(calendarDate(renewalDate('2026-12-12')),'January 12, 2027')
@@ -102,7 +178,8 @@ test('checkout contains only a Square mount, CSP, separate recurring authorizati
   assert.match(html,/id="pilot" type="password"/)
   assert.match(html,/id="autopay" required/)
   const js=readFileSync(new URL('../business/form.js',import.meta.url),'utf8')
-  const draft=js.slice(js.indexOf('function draft()'),js.indexOf('function download()'))
+  const draft=js.slice(js.indexOf('function draft()'),js.indexOf('async function upload('))
+  assert.ok(draft.includes('profile:profile()'))
   assert.doesNotMatch(draft,/source_id|renewalSource|pilot|signature|agreement|cardDetails/)
   assert.doesNotMatch(js,/localStorage|sessionStorage|console\./)
 })

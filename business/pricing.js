@@ -3,11 +3,12 @@ export function quote(catalog, services, tier, existing) {
   const has = key => services.includes(key)
   if (!services.length) return {reason:'Choose at least one service.'}
   if (services.every(s => s==='bid')) return {interest:true,reason:'Sponsorship inquiry only. No charge.'}
-  if (!catalog) return {reason:'APNN will confirm your price and terms before you pay. No online charge today.'}
-  if (existing || (has('directory') && (tier==='review' || has('hiring'))) ||
-      (has('weekend') && !has('directory'))) {
-    return {reason:'APNN needs to confirm eligibility and any prior fees before quoting this selection. No charge today.'}
-  }
+  if (!catalog) return {reason:'This page currently accepts inquiries only. Online payment is unavailable.'}
+  if (existing) return {reason:'APNN needs to verify your existing listing or setup fee before charging you again.'}
+  if (has('directory') && has('hiring')) return {reason:'Directory and Now Hiring have different billing terms. Choose one service for checkout or ask APNN for a combined quote.'}
+  if (has('weekend') && !has('directory')) return {reason:'Weekend Specials requires a directory listing. Select Business Directory or contact APNN to verify an active listing.'}
+  if (has('directory') && !['standard','premium'].includes(tier))
+    return {reason:'APNN must confirm the price for this category before accepting payment.'}
   const setup = has('directory') ? catalog.setup_directory : catalog.setup_hiring
   const first = (has('directory') ? tier==='premium' ? catalog.premium_directory : catalog.directory : 0) +
     (has('weekend') ? catalog.weekend : 0) + (has('hiring') ? catalog.hiring_first : 0)

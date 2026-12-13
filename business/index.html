@@ -14,26 +14,36 @@
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
 <div class="eyebrow">For local businesses</div><h1>List your <em>business.</em></h1>
-<div class="steps" aria-label="Registration progress"><span>1 · Category</span><span>2 · Listing</span><span>3 · Review</span><span>4 · Finish</span></div>
+<div class="steps" aria-label="Registration progress"><span aria-current="step">1 · Category</span><span>2 · Listing</span><span id="reviewLabel">3 · Review</span><span hidden id="finishLabel">4 · Result</span></div>
 <p role="alert" id="error" tabindex="-1" hidden></p>
 <div class="workspace">
 <form id="signup">
 <section id="categoryStep">
 <h2>Where should customers find you?</h2><p>Pick your main business activity. Choose a service below to see what’s included.</p>
+<button id="sample" hidden type="button" class="quiet" disabled>Try a sample restaurant →</button>
 <label>Business group<select id="group" required><option value="">Loading groups…</option></select></label>
 <label>Directory category<select id="category" required><option value="">Select your group first</option></select></label>
 <fieldset><legend>Services</legend>
+<p id="billingHelp" hidden>For card checkout, choose Business Directory or Now Hiring. APNN provides a separate quote if you need both.</p>
 <label class="choice"><input type="checkbox" name="service" value="directory" checked><span>Business Directory<small>Your listing in the local directory. A 12-month agreement billed monthly.</small></span></label>
 <label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<small>Share weekly offers. Requires an active listing and a 12-month agreement.</small></span></label>
 <label class="choice"><input type="checkbox" name="service" value="hiring"><span>Now Hiring<small>Post job opportunities on a month-to-month plan.</small></span></label>
 <label class="choice"><input type="checkbox" name="service" value="bid"><span>Bid for the Top Spot<small>Express interest only. Any sponsorship must be agreed to separately in writing.</small></span></label>
 </fieldset><label class="check"><input type="checkbox" id="listed">I already have a listing or have paid an onboarding fee.</label>
-<details><summary>Resume a saved listing</summary><label>Load your APNN listing file<input type="file" id="upload" accept="application/json,.json"></label></details>
+<p id="eligibility" role="status" hidden></p>
+<details id="quoteHelp" hidden><summary>When do I need a quote?</summary>
+<ul>
+  <li>APNN checks existing listings and previous setup fees to avoid duplicate charges.</li>
+  <li>Business Directory has a 12-month term. Now Hiring renews month to month. Selecting both requires a combined quote.</li>
+  <li>Weekend Specials can be added to a new directory listing. On its own, APNN needs to verify your active listing first.</li>
+  <li>Some categories need a price from APNN. A Top Spot bid records interest only and is priced separately.</li>
+</ul></details>
+<details id="import" hidden><summary>Load an existing test listing</summary><label>APNN sample file<input type="file" id="upload" accept="application/json,.json"></label></details>
 </section>
 <section id="profileStep" hidden>
-<h2>Your listing</h2><p>Check the reader preview as you go. Your account email stays private.</p>
+<h2>Your listing</h2><p id="categoryName"></p><p>Check the reader preview as you go. Your account email stays private.</p>
 <label>Business name<input id="name" required maxlength="180" autocomplete="organization"></label>
-<div class="pair"><label>Account email<input id="email" required type="email" maxlength="254" autocomplete="email"></label>
+<div class="pair"><div><label>Account email<input id="email" required type="email" maxlength="254" autocomplete="email" aria-describedby="emailHelp"></label><small id="emailHelp"></small></div>
 <label>Business phone<input id="phone" required type="tel" maxlength="80" autocomplete="tel"></label></div>
 <label>Address or service area<input id="address" required maxlength="500" autocomplete="street-address"></label>
 <label>Hours<input id="hours" required maxlength="1200"></label>
@@ -45,7 +55,8 @@
 <div id="menuEditor" hidden><h3>Restaurant menu</h3><p>Add your dishes and prices. You can update availability after approval.</p><div id="dishes"></div><button type="button" class="quiet" id="add">+ Add dish</button></div>
 </section>
 <section id="reviewStep" hidden>
-<h2>Review your listing</h2><div id="review"></div>
+<h2 id="reviewHeading">Review your listing</h2><div id="review"></div>
+<a id="jump" class="quiet" href="#cardbox" hidden>Go to Square card fields ↓</a>
 <label id="pilotCode" hidden>Private test invitation code<input id="pilot" type="password" pattern="[a-fA-F0-9]{64}" maxlength="64" autocapitalize="none" spellcheck="false" autocomplete="off" aria-describedby="pilotHelp" required><small id="pilotHelp">Enter the 64-character code from APNN. Never enter a Square password.</small></label>
 <div id="checkout" hidden>
 <details open><summary>APNN service agreement</summary><p id="terms" tabindex="0"></p></details>
@@ -53,9 +64,10 @@
 <div class="pair"><label>Agreement start date<input id="today" readonly></label>
 <label>Full name as your signature<input id="signature" required maxlength="160" autocomplete="name"></label></div>
 <label class="check"><input id="accept" type="checkbox" required>I am authorized to sign for this business and accept the services, pricing and agreement above.</label>
-<div id="cardbox" hidden>
+<div id="cardbox" hidden tabindex="-1">
   <div class="pay-heading"><h3>Payment</h3><span>Square Sandbox</span></div>
   <p>Use a test card only. No real money will move.</p>
+  <div id="testCard" hidden><strong>Square test Visa</strong><span>4111 1111 1111 1111</span><small>Expires 12/30 · CVV 111 · ZIP 70737</small></div>
   <fieldset id="methodChoice" hidden>
     <legend>How would you like to pay today?</legend>
     <label class="choice"><input type="radio" name="method" value="card" checked><span>Credit or debit card<small>One card for today and monthly payments.</small></span></label>
@@ -78,13 +90,21 @@
   <button id="changePayment" type="button" class="quiet">Change payment details</button>
 </div>
 </div><p id="instructions"></p>
+<section id="contact" hidden>
+  <h3>Ask APNN for a quote</h3>
+  <p id="mailHelp"></p>
+  <label>Inquiry for contact@ascensionparishnewsnow.net<textarea id="summary" readonly rows="7"></textarea></label>
+  <button type="button" id="copy" class="quiet">Copy inquiry</button>
+  <span role="status" id="copied"></span>
+  <a class="btn orange" id="mail" href="mailto:contact@ascensionparishnewsnow.net">Open email draft ↗</a>
+</section>
 </section>
 <section id="finish" hidden><h2 id="result"></h2><p id="message"></p><p id="ref"></p>
-<div id="contact" hidden><button type="button" id="download" class="btn orange">Download listing</button> <a class="btn quiet" id="mail" href="mailto:contact@ascensionparishnewsnow.net">Open email draft ↗</a></div>
+<a hidden class="btn orange" id="labReview" rel="noopener noreferrer" target="_blank">Review in test WCM <span aria-hidden="true">↗</span></a>
 <a class="return" href="../">Back to APNN</a></section>
-<div class="buttons"><button id="prev" type="button" class="quiet" hidden>← Back</button><button id="save" type="button" class="quiet" hidden>Save draft</button><button type="submit" class="btn orange" id="next" disabled>Continue →</button></div>
+<div class="buttons"><button id="prev" type="button" class="quiet" hidden>← Back</button><button type="submit" class="btn orange" id="next" disabled>Continue →</button></div>
 </form>
 <aside><section class="total" aria-live="polite"><h3>Plan summary</h3><div id="cost">Choose a business category to begin.</div></section>
-<section id="reader"><div class="eyebrow">Reader preview</div><div class="listing" id="preview"></div></section></aside>
+<section id="reader" hidden><div class="eyebrow">Reader preview</div><div class="listing" id="preview"></div></section></aside>
 </div></main>
 <template id="dish"><fieldset class="dish"><legend>Dish</legend><label>Dish name<input data-key="name" maxlength="150" required></label><label>Price ($)<input type="text" inputmode="decimal" data-key="price" pattern="[0-9]{1,6}([.][0-9]{1,2})?" required></label><label>Description <small>Optional</small><input data-key="description" maxlength="1000"></label><div class="buttons"><label class="check"><input type="checkbox" data-key="available" checked>Available</label><button class="quiet" type="button">Remove</button></div></fieldset></template></body></html>

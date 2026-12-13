@@ -1,6 +1,6 @@
 import {reader, squareSandbox} from './config.js'
 import {quote, businessDate, cents, dollars} from './pricing.js'
-import {pilotEnabled, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js'
+import {pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -9,12 +9,15 @@ const labels = {directory:'Business Directory', hiring:'Now Hiring', weekend:'We
 const stages = ['categoryStep','profileStep','reviewStep','finish']
 const local = location.origin==='http://127.0.0.1:55174'
 const sandbox = window.top===window && window.isSecureContext && pilotEnabled(location.href,squareSandbox)
+const lab = sandbox && labView(location.href,squareSandbox)
+const invitation = sandbox && !lab
 const test = local || sandbox
 const api = local ? {api:'http://127.0.0.1:55321',key:'sb_publishable_apnn_local'} : sandbox ? squareSandbox : reader
 const services = ()=>all('[name=service]:checked').map(x=>x.value)
 const form = $('signup')
 let groups=[], categories=[], rates=[], catalog, step=0, card, busy=false, locked=false
 let renderId=0, wallets={}, renewalSource='', renewalTimeout
+let approvedLabEmail='', restaurantFile
 const method=()=>sandbox ? document.querySelector('[name=method]:checked').value : 'card'
 const group = ()=>groups.find(g=>g.id===$('group').value)
 const category = ()=>categories.find(c=>c.id===$('category').value && c.group_id===group()?.id)
@@ -36,6 +39,13 @@ function line(label,price){
 }
 function showPrice(){
   const box=$('cost'), q=plan()
+  const products=services()
+  const needsCategory=products.includes('directory') && !products.includes('hiring') && !$('listed').checked
+  $('eligibility').hidden=!test || (!category() && (!q.reason || needsCategory))
+  $('eligibility').textContent=q.reason || (q.today ?
+    (sandbox?'Square Sandbox':'Test checkout')+' · '+dollars(q.today)+' today. '+schedule(q,businessDate()):'')
+  $('finishLabel').hidden=!canSubmit()
+  $('reviewLabel').textContent=q.today?'3 · Review & pay':test?'3 · Review':'3 · Contact'
   box.replaceChildren()
   if(!category()) return box.append(node('p','Choose a category to see your plan.'))
   box.append(node('p',category().name),node('p',services().map(x=>labels[x]).join(' + ')))
@@ -110,6 +120,7 @@ function selectGroup(){
   selectCategory()
 }
 function selectCategory(){
+  $('categoryName').textContent=category()?group().name+' / '+category().name:''
   $('orderLabel').textContent=restaurant()?'Order or reservation link':'Booking link'
   $('menuEditor').hidden=!restaurant()
   showPrice()
@@ -119,37 +130,47 @@ function draft(){
   return {format:'apnn-listing-1',demo:Boolean(test),group:group().name,category:category().name,email:value('email'),
     services:services(),listed:$('listed').checked,profile:profile()}
 }
-function download(){
-  const blob=new Blob([JSON.stringify(draft(),null,2)],{type:'application/json'})
-  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(blob),download:'apnn-listing.json'})
-  a.click()
-  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+async function sampleRestaurant(){
+  if(!lab)throw Error()
+  if(!restaurantFile){
+    const response=await fetch('/restaurant.json',{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(15000)})
+    if(!response.ok)throw Error()
+    restaurantFile=await response.blob()
+  }
+  return restaurantFile
 }
-async function upload(){
-  const file=$('upload').files[0]
-  if(!file)return
+async function upload(sample=false,reviewNow=false){
+  if (!test || step!==0 || busy || (sample && !lab))return
+  $('sample').disabled=$('upload').disabled=$('next').disabled=true
   try{
+    const file=sample?await sampleRestaurant():$('upload').files[0]
+    if(!file)return
     if(file.size>260000)throw Error()
     const d=JSON.parse(await file.text()), p=d.profile
     const g=groups.find(x=>x.name===d.group)
     const c=categories.find(x=>x.name===d.category && x.group_id===g?.id)
     if(!g||!c||d.format!=='apnn-listing-1'||!Array.isArray(d.services)||!p||
       !Array.isArray(p.menu??[])||(p.menu?.length||0)>100||p.menu?.some(x=>!x||typeof x!=='object'))throw Error()
-    if(!test && d.demo===true)return error('This demonstration file is only for the APNN test site.')
+    if(d.demo!==true || !d.services.length || d.services.some(x=>!Object.hasOwn(labels,x)))throw Error()
     $('group').value=g.id
     selectGroup()
     $('category').value=c.id
     for(const el of all('[name=service]'))el.checked=d.services.includes(el.value)
     $('listed').checked=d.listed===true
     for(const k of fields)$(k).value=typeof p[k]==='string'?p[k]:''
-    $('email').value=d.email||''
+    $('email').value=approvedLabEmail||d.email||''
     for(const x of all('#extra input')) x.value=p.fields?.[x.dataset.field]||''
     $('dishes').replaceChildren()
     for(const item of p.menu||[])dish(item)
     selectCategory()
-    show(0)
-  }catch{error('Choose an APNN listing file with a current category and up to 100 menu items.')}
-  finally{$('upload').value=''}
+    show(1)
+    if(reviewNow && validate())show(2)
+  }catch{error(sample?'The sample restaurant could not load. Choose your category below or try again.':'Choose an APNN test listing with a current category and up to 100 menu items.')}
+  finally{
+    $('upload').value=''
+    $('sample').disabled=$('upload').disabled=false
+    updateButtons()
+  }
 }
 function show(n){
   if(step===2 && n!==2)closePayment()
@@ -158,7 +179,6 @@ function show(n){
   stages.forEach((id,i)=>$(id).hidden=i!==n)
   all('.steps span').forEach((el,i)=>i===n?el.setAttribute('aria-current','step'):el.removeAttribute('aria-current'))
   $('prev').hidden=n===0||n===3
-  $('save').hidden=n===0||n===3
   if(n===2)review()
   updateButtons()
   showPrice()
@@ -172,24 +192,28 @@ function updateButtons(){
   const q=plan()
   const needsCard=sandbox && step===2 && Boolean(q.today)
   const wallet=method()!=='card'
-  $('next').hidden=step===3 || !!renewalSource
+  $('next').hidden=step===3 || !!renewalSource || (step===2 && !canSubmit())
   $('next').disabled=busy || locked || (needsCard && !card)
-  $('prev').disabled=$('save').disabled=busy
-  $('next').textContent=busy?'Processing…':['Continue →','Review listing →',
-    !canSubmit()?'Prepare inquiry →':q.interest?'Submit test inquiry':
+  $('prev').disabled=busy
+  $('next').textContent=busy?'Processing…':['Continue →',q.today?'Review & pay →':'Review listing →',
+    q.interest?'Submit test inquiry':
     wallet?'Verify renewal card →':'Pay '+dollars(q.today)+' · Test only',''][step]
 }
 function review(){
   const q=plan()
+  $('reviewHeading').textContent=q.today?'Review & pay':'Review your listing'
   $('review').replaceChildren(node('p',value('name')+' · '+category().name),
     node('p','Account email · '+value('email')),node('p',services().map(x=>labels[x]).join(' + ')))
   $('checkout').hidden=!q.today
-  $('pilotCode').hidden=!sandbox || !canSubmit()
+  $('pilotCode').hidden=!invitation || !canSubmit()
+  $('jump').hidden=!sandbox || !q.today
+  $('contact').hidden=test
   $('accept').checked=$('recurring').checked=false
   $('signature').value=''
-  $('instructions').textContent=canSubmit()?(q.interest?'This inquiry carries no charges.':'Your listing will be reviewed before publication. No real funds will be transferred.'):
-    test?'This combination requires a custom quote. You can download a copy of your test listing on the next page.':
-    'Download your listing and open an email draft for APNN. No payment or signature is collected here.'
+  if(!canSubmit())$('instructions').textContent=q.reason+(test?' Use Back to change your selection. Nothing was submitted.':'')
+  else if(q.interest)$('instructions').textContent='This inquiry carries no charges.'
+  else $('instructions').textContent=lab?.simulated?lab.banner:'Your listing will be reviewed before publication. No real funds will be transferred.'
+  if(!test)inquiry()
   if(!q.today)return
   $('legal').value=value('name')
   $('today').value=businessDate()
@@ -275,15 +299,6 @@ async function openPayment(q){
 }
 function inquiry(){
   const d=draft()
-  if(test){
-    $('result').textContent='Test inquiry · review needed'
-    $('message').textContent='This plan needs a quote from APNN. No charge, email or application has been submitted.'
-    $('contact').hidden=false
-    $('mail').hidden=true
-    return show(3)
-  }
-  $('result').textContent='Your inquiry is ready'
-  $('contact').hidden=false
   const p=d.profile
   const summary=['Hello APNN,','I would like to discuss a listing for '+p.name+'.',d.group+' / '+d.category,
     d.services.map(x=>labels[x]).join(', '),d.listed?'Please verify my previous setup fee or listing.':'New inquiry',d.email,p.phone]
@@ -291,12 +306,13 @@ function inquiry(){
     ...Object.entries(p.fields).map(([k,v])=>k+' · '+v),
     ...(p.menu||[]).map(i=>[i.name,dollars(i.price_cents),i.available?'Available':'Sold out',i.description].join(' · '))].filter(Boolean)
   const subject='mailto:contact@ascensionparishnewsnow.net?subject=APNN%20business%20inquiry&body='
-  const encoded=encodeURIComponent(body.join('\n'))
-  const attach=encoded.length>1600
-  $('message').textContent=(attach?'Download your listing and attach it to the email draft. ':'Your listing fits in the email draft. ')+
-    'Review the draft and send it to contact@ascensionparishnewsnow.net. Nothing has been sent or charged yet.'
-  $('mail').href=subject+(attach?encodeURIComponent(summary.join('\n')):encoded)
-  show(3)
+  $('summary').value=body.join('\n')
+  const encoded=encodeURIComponent($('summary').value)
+  const long=encoded.length>1600
+  $('copied').textContent=''
+  $('mailHelp').textContent=(long?'Copy this inquiry, open the blank draft and paste it into your email. ':'Open the draft and send it from your email app. ')+
+    'Nothing has been sent or charged yet.'
+  $('mail').href=subject+(long?'':encoded)
 }
 function agreement(q){
   if(q.interest)return {}
@@ -351,7 +367,8 @@ async function payWallet(wallet){
 }
 async function checkout(){
   const q=plan(), d=draft()
-  if(!canSubmit())return inquiry()
+  if(!canSubmit())return
+  if(lab&&!labRecipientAllowed(d.email,approvedLabEmail))return error($('emailHelp').textContent)
   if(local&&!/@example\.(test|org|com)$/i.test(d.email))return error('Use an example.test address for this local test.')
   if(!q.interest && value('today')!==businessDate())return refreshAgreement()
   let token=''
@@ -371,21 +388,29 @@ async function submitOrder(d,payment){
     profile:d.profile,...payment}
   locked=true
   try{
-    const headers={apikey:api.key,'Content-Type':'application/json'}
-    if(sandbox)headers['x-apnn-pilot']=value('pilot')
+    const request=postCheckout(api,body,invitation?value('pilot'):undefined)
     $('pilot').value=''
-    const response=await fetch(api.api+'/functions/v1/apnn-square/checkout',{method:'POST',headers,body:JSON.stringify(body),
-      redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)})
-    if(response.status===403 && sandbox){
+    const data=await request
+    if(data.status==='forbidden'){
       locked=false
       clearRenewal()
-      return error('Check your test invitation and approved email. No order was confirmed.')
+      return error(lab?'Only local test orders with an @example.test account are allowed. No order was confirmed.':'Check your test invitation and approved email. No order was confirmed.')
     }
-    const data=await response.json()
-    if(!response.ok || data.id!==id || !['paid','interest','manual_review','processing'].includes(data.status))throw Error()
     $('result').textContent={paid:'Test payment received',interest:'Test inquiry received',manual_review:'APNN review required',processing:'Payment being checked'}[data.status]
-    $('message').textContent=data.status==='paid'?'APNN will review your listing before it goes live. New owners set a password by invitation after approval. Existing owners keep their current sign-in.':
-      data.status==='interest'?'Sponsorship requires a separate agreement. No charge.':'Keep the reference below and contact APNN before trying again.'
+    if(lab){
+      $('labReview').href=lab.reviewLink(id)
+      $('labReview').hidden=false
+      if(data.status==='paid' && lab.simulated)$('result').textContent='Payment simulated · Test application submitted'
+    }
+    if(data.status==='paid' && lab){
+      const note=lab.simulated?'The lab simulated payment after you filled out the Square Sandbox form. ':''
+      $('message').textContent=note+'Your test application is ready for review in the local APNN WCM. '+
+        'After approval, a new owner can set a password from the test invitation for '+d.email+'. No real charge or external email was sent.'
+    }else if(data.status==='paid'){
+      $('message').textContent='APNN will review your listing before publication. New owners set a password by invitation after approval. Existing owners keep their current sign-in.'
+    }else{
+      $('message').textContent=data.status==='interest'?'Sponsorship requires a separate agreement. No charge.':'Keep the reference below and contact APNN before trying again.'
+    }
   }catch{
     $('result').textContent='We could not confirm the result'
     $('message').textContent='Do not submit again. Ask APNN to check this reference before retrying.'
@@ -404,6 +429,7 @@ function validate(){
   for(const x of $(stages[step]).querySelectorAll('input,textarea,select')){
     if(x.closest('[hidden]'))continue
     if(x.required && x.type!=='checkbox' && !x.value.trim())x.setCustomValidity('Please fill in this field.')
+    else if(x.id==='email' && lab && !labRecipientAllowed(x.value.trim(),approvedLabEmail))x.setCustomValidity($('emailHelp').textContent)
     else if(x.dataset.key==='price' && cents(x.value)===null)x.setCustomValidity('Use a price up to $100,000 with up to two decimals.')
     else if(x.maxLength>0 && x.value.length>x.maxLength)x.setCustomValidity('Use up to '+x.maxLength+' characters.')
     else x.setCustomValidity('')
@@ -415,7 +441,7 @@ function validate(){
 form.noValidate=true
 form.onsubmit=async event=>{
   event.preventDefault()
-  if(busy||locked||renewalSource||step===3||!validate())return
+  if(busy||locked||renewalSource||step===3||$('next').disabled||(step===2&&!canSubmit())||!validate())return
   if(step<2)return show(step+1)
   error('')
   setBusy(true)
@@ -426,8 +452,17 @@ $('retrySquare').onclick=()=>openPayment(plan())
 $('changePayment').onclick=()=>{clearRenewal();updateAuthorization();$('cardTitle').scrollIntoView({block:'center'})}
 $('methodChoice').onchange=updateAuthorization
 $('prev').onclick=()=>show(step-1)
-$('save').onclick=$('download').onclick=download
-$('upload').onchange=upload
+$('sample').onclick=()=>upload(true)
+$('upload').onchange=()=>upload()
+$('copy').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText($('summary').value)
+    $('copied').textContent='Inquiry copied.'
+  }catch{
+    $('summary').select()
+    $('copied').textContent='Use Copy to copy the selected text.'
+  }
+}
 $('group').onchange=selectGroup
 $('category').onchange=selectCategory
 $('add').onclick=()=>{dish()?.querySelector('input').focus();display()}
@@ -437,30 +472,53 @@ form.oninput=event=>{
   else if(step===1)display()
 }
 async function rows(path){
-  const r=await fetch(api.api+'/rest/v1/'+path,{headers:{apikey:api.key}})
+  const r=await fetch(api.api+'/rest/v1/'+path,{headers:{apikey:api.key},cache:'no-store',signal:AbortSignal.timeout(15000)})
   if(!r.ok)throw Error()
   return r.json()
 }
 async function start(){
-  if(!local && new URLSearchParams(location.search).has('pilot') && !sandbox){
+  const params=new URLSearchParams(location.search)
+  if(!local && (params.has('pilot') || squareSandbox?.localLab || squareSandbox?.sandboxSite) && !sandbox){
     $('group').replaceChildren(new Option('Sandbox unavailable',''))
     return error('The APNN test checkout is unavailable at this address. Check the invitation link.')
   }
   $('test').hidden=false
-  $('test').textContent=local?'Local demo · Fictional businesses only. Payments and email are simulated.':
+  $('test').textContent=lab?lab.banner:
+    local?'Local demo · Fictional businesses only. Payments and email are simulated.':
     sandbox?'Square Sandbox · Test cards only. No funds are transferred.':
-    'Preview your listing and send it to APNN for a quote. No payment is taken on this site.'
+    'Inquiries only · Online checkout is not available on this page. Preview your listing and email APNN for a quote.'
+  $('emailHelp').textContent=lab?'Use a test address such as owner@example.test.':test?'Use the approved test email.':'Use the email you want to manage this listing with.'
+  if(lab){
+    $('email').autocomplete='off'
+    $('signature').autocomplete='off'
+    $('signature').placeholder='Use a fictional name'
+    $('testCard').hidden=false
+    $('sample').hidden=false
+    if(!lab.simulated){
+      const file=await sampleRestaurant()
+      const sample=JSON.parse(await file.text())
+      if(sample.demo!==true || !labRecipientAllowed(sample.email))throw Error()
+      approvedLabEmail=sample.email
+      $('email').value=approvedLabEmail
+      $('email').readOnly=true
+      $('emailHelp').textContent='This Square Sandbox test uses the approved test account shown here.'
+    }
+  }
   const [gs,cs,billing,tiers]=await Promise.all([rows('directory_groups?select=id,name,fields,visible&order=position.asc'),
     rows('directory_categories?select=id,name,group_id,visible&order=position.asc'),
     test?rows('business_catalog?select=*'):[],test?rows('business_category_rates?select=*'):[]])
   categories=cs.filter(c=>c.visible)
-  groups=gs.filter(g=>g.visible && g.name!=='Hiring Directory' && categories.some(c=>c.group_id===g.id))
+  groups=gs.filter(g=>g.visible && g.name.toLowerCase()!=='hiring directory' && categories.some(c=>c.group_id===g.id))
   if(!groups.length||test&&!billing.length)throw Error()
   catalog=billing[0]
   rates=tiers
   $('reader').hidden=true
   $('group').replaceChildren(new Option('Choose a group',''),...groups.map(g=>new Option(g.name,g.id)))
+  $('import').hidden=!test
+  $('billingHelp').hidden=$('quoteHelp').hidden=!test
   $('next').disabled=false
+  $('sample').disabled=!lab
   showPrice()
+  if(lab && params.get('example')==='restaurant')await upload(true,true)
 }
 start().catch(()=>{ $('group').replaceChildren(new Option('Unable to load categories',''));error('The directory could not load. Please refresh or contact APNN using the link above.') })

@@ -1,12 +1,42 @@
 // Square Web Payments SDK for the opt-in APNN pilot. Never import server credentials here.
 const scriptUrl = 'https://sandbox.web.squarecdn.com/v1/square.js'
+const labOrigin = 'http://localhost:55184'
+const publicSite = ['ascensionparishnewsnow.net','www.ascensionparishnewsnow.net']
+
+// The same-origin lab has no hosted pilot credentials. The server must still
+// restrict its own listener, request origin, recipients and payment provider.
+export function localLab(url,config) {
+  return config?.localLab===true && config.wallets===false &&
+    new URL(url).origin===labOrigin && config.origin===labOrigin && config.api===labOrigin
+}
+
+export function labRecipientAllowed(email,approved='') {
+  return /^[a-z0-9._+-]+@example\.test$/i.test(email) &&
+    !/^(owner[12]|publisher|employee|review|accounting)@/i.test(email) &&
+    (!approved || email===approved)
+}
+
+export function labView(url,config) {
+  if(!pilotEnabled(url,config) || !localLab(url,config))return null
+  const simulated=config.processor!=='square-sandbox'
+  return {
+    simulated,
+    banner: simulated
+      ? 'Square Sandbox card form · The lab simulates payment and sends a test application to the local APNN WCM. No real charges or external emails.'
+      : 'Square Sandbox · Local APNN WCM test. Use fictional details only. No real charges or external emails.',
+    reviewLink:id=>'http://127.0.0.1:55183/#BusinessApplications/'+encodeURIComponent(id)
+  }
+}
 
 export function pilotEnabled(url, config) {
   const page = new URL(url)
   const modes = page.searchParams.getAll('pilot')
-  if (modes.length !== 1 || modes[0] !== 'sandbox' || config?.origin !== page.origin) return false
-  const local = page.origin === 'http://localhost:55184'
+  if (config?.origin !== page.origin) return false
+  const local = page.origin === labOrigin
   if (page.protocol !== 'https:' && !local) return false
+  const dedicated = config.sandboxSite===true && !local && !publicSite.includes(page.hostname)
+  if (modes.length ? modes.length!==1 || modes[0]!=='sandbox' : !dedicated && !localLab(url,config)) return false
+  if (config.localLab && !localLab(url,config)) return false
   if (!/^sandbox-[A-Za-z0-9_-]+$/.test(config.appId || '') ||
       !/^[A-Za-z0-9_-]+$/.test(config.locationId || '') ||
       !/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.key || '')) return false
@@ -16,6 +46,21 @@ export function pilotEnabled(url, config) {
     return (api.protocol === 'https:' && /^[a-z0-9]+\.supabase\.co$/.test(api.hostname)) ||
       (local && api.protocol === 'http:' && ['127.0.0.1','localhost'].includes(api.hostname))
   } catch { return false }
+}
+
+export async function postCheckout(config,body,pilotCode,send=fetch) {
+  const headers={'Content-Type':'application/json',apikey:config.key}
+  if(!config.localLab && pilotCode!==undefined)headers['x-apnn-pilot']=pilotCode
+  const response=await send(config.api+'/functions/v1/apnn-square/checkout',{
+    method:'POST',headers,body:JSON.stringify(body),redirect:'error',
+    cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)
+  })
+  if(response.status===403)return {status:'forbidden'}
+  if(!response.ok)throw Error('Unconfirmed order')
+  const result=await response.json()
+  if(result.id!==body.request_id || !['paid','interest','manual_review','processing'].includes(result.status))
+    throw Error('Unconfirmed order')
+  return result
 }
 
 export function renewalDate(date) {

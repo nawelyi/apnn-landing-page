@@ -30,6 +30,23 @@ test('No online charges for existing, ambiguous or unavailable plans',()=>{
     assert.equal(quote(...args).today,undefined)
   }
 })
+test('checkout explains why a category or combination requires a quote',()=>{
+  assert.match(quote(catalog,['directory'],'standard',true).reason,/existing listing/)
+  assert.match(quote(catalog,['directory','hiring'],'standard').reason,/different billing/)
+  assert.match(quote(catalog,['weekend'],'standard').reason,/requires a directory listing/)
+  assert.match(quote(catalog,['directory'],'unconfigured').reason,/confirm the price/)
+  assert.match(quote(null,['directory'],'standard').reason,/inquiries only/)
+})
+test('no onboarding step forces a JSON download and each field is wired to the HTML',()=>{
+  const html=readFileSync(new URL('../business/index.html',import.meta.url),'utf8')
+  const js=readFileSync(new URL('../business/form.js',import.meta.url),'utf8')
+  assert.doesNotMatch(html+js,/Download listing|download:|\.download\b|createObjectURL|Save draft/i)
+  assert.match(js,/Online checkout is not available/)
+  assert.match(js,/postCheckout\(api,body/)
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1])
+  assert.equal(new Set(ids).size,ids.length)
+  for(const [,id] of js.matchAll(/\$\('([^']+)'\)/g))assert.ok(ids.includes(id),'Unknown #'+id)
+})
 test('Menu dollars are exact and validated',()=>{
   assert.equal(cents('12.50'),1250)
   assert.equal(cents('12.5'),1250)

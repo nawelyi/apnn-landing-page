@@ -9,8 +9,28 @@ aside{display:grid;gap:20px;position:sticky;top:14px}#reader{padding:22px}.total
 .costline:last-child{font-weight:700}
 fieldset,.pair,.dish,.workspace>*{min-width:0}
 #terms{padding-right:10px}
-#contact .btn{margin-bottom:12px}
-@media(max-width:360px){.steps{letter-spacing:0}.steps span{font-size:9px}.nav .plain{font-size:12px}}
+#contact .btn{margin-top:8px}
+#summary{line-height:1.5;background:#f7f9fb;resize:vertical}
+#emailHelp{display:block;margin-top:6px;line-height:1.4}
+#categoryName{font-weight:700;color:var(--rust)}
+.steps:has(#finishLabel[hidden]){grid-template-columns:repeat(3,1fr)}
+#sample{padding:10px 14px;background:#fff4e9;border:1px solid #e6b58c;border-radius:8px;text-decoration:none}
+#eligibility{border-left:4px solid var(--orange);padding:10px 14px;background:#faf5ec;color:#653312;margin-bottom:0}
+#billingHelp,#quoteHelp li{font-size:15px;color:var(--muted)}
+#quoteHelp ul{padding-left:1.2em}
+#quoteHelp li+li{margin-top:8px}
+#labReview{margin-bottom:14px}
+#jump{padding-left:0}
+#testCard{background:#eff5f9;border-radius:10px;padding:13px 16px;display:grid;gap:2px}
+#testCard strong{font-size:14px;color:#34485b}
+#testCard span{font-family:ui-monospace,monospace;letter-spacing:.03em;user-select:all}
+#testCard small{font-size:14px}
+@media(max-width:520px){
+  .steps:not(:has(#finishLabel[hidden])){grid-template-columns:1fr .9fr 1.45fr .8fr}
+  .steps span{font-size:clamp(10px,2.7vw,13px)}
+  #testCard span{font-size:clamp(13px,4vw,17px)}
+}
+@media(max-width:360px){.nav .plain{font-size:12px}}
 
 /* Billing summary and Square-hosted payment inputs */
 #review {margin-top:18px}
