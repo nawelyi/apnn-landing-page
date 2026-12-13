@@ -1,7 +1,7 @@
 import {pilotSelection} from './pilot-selection.js'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {quote, businessDate, cents, dollars} from './pricing.js?v=monthly-2'
-import {pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js'
+import {checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=owner-1'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -263,6 +263,7 @@ function closePayment(){
   $('appleChoice').hidden=$('googleChoice').hidden=$('methodChoice').hidden=$('cardbox').hidden=true
   document.querySelector('[name=method][value=card]').checked=true
   $('pilot').value=''
+  resetEmailCheck()
 }
 async function openPayment(q){
   const version=++renderId
@@ -371,11 +372,39 @@ async function payWallet(wallet){
     }
   }finally{setBusy(false)}
 }
+const ownerMessages={
+  email:'Use a valid business email separate from APNN staff. Select Back to change it. No payment was submitted.',
+  code:'Check the private test code from APNN. No payment was submitted.',
+  unavailable:'The email check could not complete. Please try again. No payment was submitted.',
+  ok:'Business email accepted. New owners will get their password link after APNN approval.'
+}
+let emailCheckId=0
+function resetEmailCheck(){
+  emailCheckId++
+  $('emailCheck').hidden=true
+  $('emailCheck').textContent=''
+}
+async function verifyOwner(){
+  const id=++emailCheckId
+  const box=$('emailCheck')
+  box.hidden=false
+  box.textContent='Checking the business email…'
+  const state=await checkOwnerEmail(squareSandbox,value('email'),value('pilot')).catch(()=>'unavailable')
+  if(id!==emailCheckId)return false
+  box.textContent=ownerMessages[state]
+  if(state!=='ok' && busy)error(ownerMessages[state])
+  return state==='ok'
+}
+$('pilot').oninput=()=>{
+  resetEmailCheck()
+  if(invitation && !busy && value('pilot').length===64)void verifyOwner()
+}
 async function checkout(){
   const q=plan(), d=draft()
   if(!canSubmit())return
   if(lab&&!labRecipientAllowed(d.email,approvedLabEmail))return error($('emailHelp').textContent)
   if(local&&!/@example\.(test|org|com)$/i.test(d.email))return error('Use an example.test address for this local test.')
+  if(invitation && !await verifyOwner())return
   if(!q.interest && value('today')!==businessDate())return refreshAgreement()
   let token=''
   if(q.today && sandbox){
@@ -397,10 +426,15 @@ async function submitOrder(d,payment){
     const request=postCheckout(api,body,invitation?value('pilot'):undefined)
     $('pilot').value=''
     const data=await request
+    if(data.status==='ineligible'){
+      locked=false
+      clearRenewal()
+      return error(ownerMessages.email)
+    }
     if(data.status==='forbidden'){
       locked=false
       clearRenewal()
-      return error(lab?'Only local test orders with an @example.test account are allowed. No order was confirmed.':'Check your test invitation and approved email. No order was confirmed.')
+      return error(lab?'Only local test orders with an @example.test account are allowed. No order was confirmed.':'Check your private test code. No order was confirmed.')
     }
     $('result').textContent={paid:'Test payment received',interest:'Test inquiry received',manual_review:'APNN review required',processing:'Payment being checked'}[data.status]
     if(lab){
@@ -415,8 +449,9 @@ async function submitOrder(d,payment){
     }else if(data.status==='paid'){
       $('message').textContent='APNN received your test listing for review. No money moved. Once approved, a new owner sets a password from an invitation sent to the account email. Returning owners use their current password.'
       if(invitation){
-        $('labReview').textContent='Business sign in after activation ↗'
-        $('labReview').href='/pilot/wcm/#My%20Business'
+        $('message').textContent='Your test payment was confirmed. APNN will review your listing before publishing it. After approval, new owners receive an email to set their password. Returning owners keep their password. Open Settings → Business Login in the test app.'
+        $('labReview').textContent='Open the APNN test app ↗'
+        $('labReview').href='/pilot/app/'
         $('labReview').hidden=false
       }
     }else{
@@ -501,7 +536,7 @@ function configureMode(){
   $('test').hidden=false
   $('test').textContent=lab?lab.banner:
     local?'Local demo · Fictional businesses only. Payments and email are simulated.':
-    sandbox?'Private test · Use fictional business details, your invited email and the Square test card shown at checkout. No real charges.':
+    sandbox?'Private test · Use fictional business details, a business email you control and the Square test card shown at checkout. No real charges.':
     offerPilot?'Request a quote by email or use an invitation to try Square. Real payments are off.':
     'Inquiries only · Online checkout is not available on this page. Preview your listing and email APNN for a quote.'
   $('emailHelp').textContent=lab?'Use a test address such as owner@example.test.':test?'Use the approved test email.':'Use the email you want to manage this listing with.'
@@ -512,8 +547,8 @@ function configureMode(){
   }
   if(invitation){
     document.title='Test listing · Square Sandbox | APNN'
-    $('emailHelp').textContent='Use the email from your APNN test invitation. You’ll need the private code to submit your test listing.'
-    $('email').placeholder='Invited test email'
+    $('emailHelp').textContent='Use a business email you can access, separate from APNN staff. After approval, new owners receive a link to set their password. Returning owners keep their current password.'
+    $('email').placeholder='Business account email'
     $('signup').autocomplete='off'
     for(const link of document.querySelectorAll('a[href="../"]'))link.href='../?pilot=sandbox'
   }

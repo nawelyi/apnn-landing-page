@@ -56,6 +56,7 @@ export async function postCheckout(config,body,pilotCode,send=fetch) {
     cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)
   })
   if(response.status===403)return {status:'forbidden'}
+  if(response.status===422)return {status:'ineligible'}
   if(!response.ok)throw Error('Unconfirmed order')
   const result=await response.json()
   if(result.id!==body.request_id || !['paid','interest','manual_review','processing'].includes(result.status))
@@ -169,4 +170,18 @@ export function walletPayload(method,walletSource,renewalSource,agreement) {
       walletSource===renewalSource || agreement.accepted!==true || agreement.recurring!==true ||
       agreement.autopay_card_consent!==true) throw Error('Missing wallet payment details')
   return {payment_method:method,source_id:walletSource,recurring_source_id:renewalSource,agreement}
+}
+
+// A valid pilot code is required even to check eligibility. Never send card,
+// signature, menu or account details beyond the email to this route.
+export async function checkOwnerEmail(config,email,code,send=fetch){
+  if(!/^[0-9a-f]{64}$/i.test(code))return 'code'
+  const response=await send(config.api+'/functions/v1/apnn-square/owner-email',{
+    method:'POST',headers:{'Content-Type':'application/json',apikey:config.key,'x-apnn-pilot':code},
+    body:JSON.stringify({email}),redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)
+  })
+  if(response.status===403)return 'code'
+  if(response.status===422)return 'email'
+  if(!response.ok || (await response.json()).eligible!==true)throw Error('Unable to verify the business email.')
+  return 'ok'
 }

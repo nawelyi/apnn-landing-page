@@ -183,3 +183,20 @@ test('checkout contains only a Square mount, CSP, separate recurring authorizati
   assert.doesNotMatch(draft,/source_id|renewalSource|pilot|signature|agreement|cardDetails/)
   assert.doesNotMatch(js,/localStorage|sessionStorage|console\./)
 })
+
+test('owner check requires a pilot code, transmits no other form fields and fails closed',async()=>{
+  const {checkOwnerEmail}=await import('../business/square.js')
+  const code='a'.repeat(64)
+  const address='owner@food.shop'
+  const cfg={api:'https://example.invalid',key:'public'}
+  assert.equal(await checkOwnerEmail(cfg,address,'',()=>assert.fail()),'code')
+  for(const [status,expected] of [[200,'ok'],[403,'code'],[422,'email']]){
+    assert.equal(await checkOwnerEmail(cfg,address,code,async(url,options)=>{
+      assert.equal(url,cfg.api+'/functions/v1/apnn-square/owner-email')
+      assert.equal(options.headers['x-apnn-pilot'],code)
+      assert.deepEqual(JSON.parse(options.body),{email:address})
+      return Response.json({eligible:status===200},{status})
+    }),expected)
+  }
+  await assert.rejects(checkOwnerEmail(cfg,address,code,async()=>Response.json({})))
+})
