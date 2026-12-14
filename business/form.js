@@ -621,7 +621,18 @@ async function start(){
   }
   const directory=await loadDirectory(api,test)
   installDirectory(directory)
-  const link=directoryLink(directory,params)
+  let link=directoryLink(directory,params)
+  // Links from the editorial app may be opened directly in the sandbox.
+  // Resolve the source IDs in that catalog first, then match both names.
+  if(hostedDemo && !link && params.has('group')){
+    try {
+      const source=await loadDirectory(reader,false)
+      const original=directoryLink(source,params)
+      if(original)link=pilotSelection(directory,
+        source.groups.find(g=>g.id===original.groupId),
+        source.categories.find(c=>c.id===original.categoryId))
+    } catch { /* The user can still pick a section by hand. */ }
+  }
   if(link){
     $('group').value=link.groupId
     selectGroup()
