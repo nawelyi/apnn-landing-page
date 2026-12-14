@@ -54,6 +54,7 @@ export async function postCheckout(config,body,send=fetch) {
     method:'POST',headers,body:JSON.stringify(body),redirect:'error',
     cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)
   })
+  if(config.mode==='production' && response.status===402)return {status:'declined'}
   if(response.status===429)return {status:'limited'}
   if(response.status===403)return {status:'forbidden'}
   if(response.status===422)return {status:'ineligible'}
@@ -61,6 +62,7 @@ export async function postCheckout(config,body,send=fetch) {
   const result=await response.json()
   if(result.id!==body.request_id || !['paid','interest','manual_review','processing'].includes(result.status))
     throw Error('Unconfirmed order')
+  if(config.mode==='production' && result.status==='paid' && result.total_cents!==body.agreement.amount_cents)throw Error('Amount mismatch')
   return result
 }
 
@@ -74,7 +76,9 @@ export function calendarDate(iso) {
 }
 
 let pending
-function loadSdk() {
+function loadSdk(config) {
+  const src=config.mode==='production'?'https://web.squarecdn.com/v1/square.js':scriptUrl
+  if (window.Square?.payments && !document.querySelector('script[src="'+src+'"]'))throw Error('Payment environment mismatch')
   if (window.Square?.payments) return Promise.resolve(window.Square)
   if (!pending) pending = new Promise((resolve, reject) => {
     const script = document.createElement('script')
@@ -82,10 +86,10 @@ function loadSdk() {
       clearTimeout(timer)
       script.remove()
       pending = undefined
-      reject(new Error('Square Sandbox is unavailable.'))
+      reject(new Error('Square is unavailable.'))
     }
     const timer = setTimeout(fail, 18000)
-    script.src = scriptUrl
+    script.src = src
     script.onload = () => {
       clearTimeout(timer)
       if (window.Square?.payments) resolve(window.Square)
@@ -98,7 +102,7 @@ function loadSdk() {
 }
 
 export async function attachSquareCard(config, target) {
-  const sdk = await loadSdk()
+  const sdk = await loadSdk(config)
   if (!target.isConnected) return
   const payments = sdk.payments(config.appId, config.locationId)
   const card = await payments.card({
@@ -183,4 +187,20 @@ export async function checkOwnerEmail(config,email,send=fetch){
   if(response.status===422)return 'email'
   if(!response.ok || (await response.json()).eligible!==true)throw Error('Unable to verify the business email.')
   return 'ok'
+}
+
+// Switch only on the canonical listing page and only after a server-side
+// merchant, scheduler, WCM and Square subscription preflight. No URL overrides.
+export async function liveConfiguration(url,reader,send=fetch){
+  const page=new URL(url)
+  if(page.origin!=='https://ascensionparishnewsnow.net'||!['/business/','/business/index.html'].includes(page.pathname)||
+     page.searchParams.has('pilot')||reader.api!=='https://ucvppwnstnwagdbsfbzj.supabase.co')return null
+  const r=await send(reader.api+'/functions/v1/apnn-square/configuration',{
+    method:'POST',headers:{apikey:reader.key},credentials:'omit',cache:'no-store',
+    redirect:'error',signal:AbortSignal.timeout(14000)
+  })
+  if(!r.ok)return null
+  const {mode,appId,locationId}=await r.json()
+  if(mode!=='production'||!/^sq0idp-[\w-]+$/.test(appId)||!/^\w{5,32}$/.test(locationId))return null
+  return {...reader,mode,appId,locationId,wallets:false}
 }

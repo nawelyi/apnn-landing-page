@@ -142,6 +142,9 @@ test('one card is charged and stored only once, wallet renewal cards are stored 
   assert.throws(()=>details('wire'))
 })
 test('Square SDK mounts only one card iframe per review and no wallet on local or ineligible devices',async t=>{
+  const originalDoc=globalThis.document
+  globalThis.document={querySelector:selector=>selector==='script[src="https://sandbox.web.squarecdn.com/v1/square.js"]'}
+  t.after(()=>{globalThis.document=originalDoc})
   const origWindow=globalThis.window, origLocation=globalThis.location
   t.after(()=>{globalThis.window=origWindow;globalThis.location=origLocation})
   let mounts=0, cleanups=0
@@ -174,7 +177,8 @@ test('checkout contains only a Square mount, CSP, separate recurring authorizati
   const html=readFileSync(new URL('../business/index.html',import.meta.url),'utf8')
   assert.match(html,/Content-Security-Policy/)
   assert.match(html,/https:\/\/sandbox.web.squarecdn.com/)
-  assert.doesNotMatch(html,/https:\/\/web.squarecdn.com|name="(?:cvv|cvc|card_number)"|autocomplete="cc-/)
+  assert.match(html,/https:\/\/web.squarecdn.com/)
+  assert.doesNotMatch(html,/name="(?:cvv|cvc|card_number)"|autocomplete="cc-/)
   assert.match(html,/id="card" role="group"/)
   assert.doesNotMatch(html,/id="pilot"|invitation code|private code/i)
   assert.match(html,/id="autopay" required/)

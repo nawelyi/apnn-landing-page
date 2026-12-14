@@ -1,7 +1,7 @@
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {quote, businessDate, cents, dollars} from './pricing.js?v=monthly-2'
-import {checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=guest-2'
+import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-5'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -9,14 +9,12 @@ const fields = ['name','address','phone','hours','description','website','logo_u
 const labels = {directory:'Business Directory', hiring:'Now Hiring', weekend:'Weekend Specials', bid:'Top Spot inquiry'}
 const stages = ['categoryStep','profileStep','reviewStep','finish']
 const local = location.origin==='http://127.0.0.1:55174'
-let sandbox = window.top===window && window.isSecureContext && pilotEnabled(location.href,squareSandbox)
+const sandbox = window.top===window && window.isSecureContext && pilotEnabled(location.href,squareSandbox)
 const lab = sandbox && labView(location.href,squareSandbox)
-let hostedDemo = sandbox && !lab
-let test = local || sandbox
+const hostedDemo = sandbox && !lab
+const checkoutEnabled = ()=>local || sandbox || live
 let api = local ? {api:'http://127.0.0.1:55321',key:'sb_publishable_apnn_local'} : sandbox ? squareSandbox : reader
-const pilotUrl = new URL('?pilot=sandbox',location.href)
-const offerPilot = !test && window.top===window && window.isSecureContext &&
-  !new URLSearchParams(location.search).has('pilot') && pilotEnabled(pilotUrl,squareSandbox)
+let live=false
 const services = ()=>all('[name=service]:checked').map(x=>x.value)
 const form = $('signup')
 let groups=[], categories=[], rates=[], catalog, step=0, card, busy=false, locked=false
@@ -27,14 +25,14 @@ const group = ()=>groups.find(g=>g.id===$('group').value)
 const category = ()=>categories.find(c=>c.id===$('category').value && c.group_id===group()?.id)
 const rate = ()=>rates.find(r=>r.category_id===category()?.id)
 const restaurant = ()=>rate()?.restaurant ?? group()?.name.toLowerCase()==='restaurants'
-const term = ()=>test && services().includes('directory') ? $('billing').value : 'monthly'
+const term = ()=>catalog && services().includes('directory') ? $('billing').value : 'monthly'
 const baseQuote = ()=>quote(catalog, services(), rate()?.tier ?? (group()?.name.toLowerCase()==='restaurants'?'standard':'review'),$('listed').checked)
 const plan = ()=>{
   const q=baseQuote()
   if(!q.today || term()==='monthly')return q
   return {...q,prepaid:true,check:term()==='check',today:q.setup+12*q.first,monthly:0,first:q.first*12}
 }
-const canSubmit = ()=>test && Boolean(plan().today || plan().interest)
+const canSubmit = ()=>checkoutEnabled() && Boolean(plan().today || plan().interest)
 const node = (type,text='',cls='')=>Object.assign(document.createElement(type),{textContent:text,className:cls})
 const value = key=>$(key).value.trim()
 function error(text){
@@ -49,23 +47,33 @@ function line(label,price){
 }
 function showPrice(){
   const box=$('cost'), q=plan()
-  $('paymentOptions').hidden=!test || !services().includes('directory')
+  $('paymentOptions').hidden=!catalog || !services().includes('directory')
   $('planDetail').textContent=q.prepaid?(q.check?'APNN must verify your check. No card required. ':'')+'No automatic renewal.':'The first payment covers month one. Cancel anytime.'
   $('testCard').hidden=!sandbox || q.check
   const products=services()
+  if(catalog && !local && !sandbox){
+    $('weekendRate').textContent=' + '+dollars(catalog.weekend)+'/month'
+    $('directoryRate').textContent=category() && ['standard','premium'].includes(rate()?.tier)?' · '+dollars(rate().tier==='premium'?catalog.premium_directory:catalog.directory)+'/month':''
+  }
   const needsCategory=products.includes('directory') && !products.includes('hiring') && !$('listed').checked
-  $('eligibility').hidden=!test || (!category() && (!q.reason || needsCategory))
+  $('eligibility').hidden=!checkoutEnabled() || (!category() && (!q.reason || needsCategory))
   $('eligibility').textContent=q.reason || (q.today ?
-    (sandbox?'Square Sandbox':'Test checkout')+' · '+dollars(q.today)+' today. '+schedule(q,businessDate()):'')
+    (live?(q.check?'Payment by check':'Square'):sandbox?'Square Sandbox':'Test checkout')+' · '+dollars(q.today)+' today. '+schedule(q,businessDate()):'')
   $('finishLabel').hidden=!canSubmit()
-  $('reviewLabel').textContent=q.today?'3 · Review & pay':'3 · Review'
+  $('reviewLabel').textContent=q.today&&checkoutEnabled()?'3 · Review & pay':'3 · Review'
   box.replaceChildren()
   if(!category()) return box.append(node('p','Choose a category to see your plan.'))
   box.append(node('p',category().name),node('p',services().map(x=>labels[x]).join(' + ')))
-  if(q.reason) return box.append(node('p',!test && offerPilot ? 'Ask APNN for a quote or try Square to preview test pricing.' : q.reason))
-  box.append(node('strong',dollars(q.today)),node('p',step===3?'Initial test amount':'Due today · test only'),
+  if(q.reason) return box.append(node('p',q.reason))
+  if(!sandbox && !local && products.includes('directory')){
+    const multiplier=q.prepaid?12:1
+    box.append(line(q.prepaid?'Directory · 12 months':'Directory · monthly',dollars(multiplier*(rate()?.tier==='premium'?catalog.premium_directory:catalog.directory))))
+    if(products.includes('weekend'))box.append(line(q.prepaid?'Weekend Specials · 12 months':'Weekend Specials · monthly',dollars(multiplier*catalog.weekend)))
+    if(products.includes('bid'))box.append(line('Top Spot · quote only',dollars(0)))
+  }
+  box.append(node('strong',dollars(q.today)),node('p',!checkoutEnabled()?'Estimated initial cost':live?(q.check?'Amount due by check':step===3?'Order total':'Due today'):step===3?'Initial test amount':'Due today · test only'),
     line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months':'First month',dollars(q.first)),
-    node('p',schedule(q,businessDate())))
+    node('p',checkoutEnabled()?schedule(q,businessDate()):q.prepaid?'12 months. No automatic renewal.':dollars(q.monthly)+' per month after the first month.'))
 }
 function schedule(q,start){
   if(q.prepaid){
@@ -144,7 +152,7 @@ function selectCategory(){
   display()
 }
 function draft(){
-  return {format:'apnn-listing-1',demo:Boolean(test),group:group().name,category:category().name,email:value('email'),
+  return {format:'apnn-listing-1',demo:local||sandbox,group:group().name,category:category().name,email:value('email'),
     services:services(),listed:$('listed').checked,profile:profile()}
 }
 async function sampleRestaurant(){
@@ -157,7 +165,7 @@ async function sampleRestaurant(){
   return restaurantFile
 }
 async function upload(sample=false,reviewNow=false){
-  if (!test || step!==0 || busy || (sample && !lab))return
+  if (live || !checkoutEnabled() || step!==0 || busy || (sample && !lab))return
   $('sample').disabled=$('upload').disabled=$('next').disabled=true
   try{
     const file=sample?await sampleRestaurant():$('upload').files[0]
@@ -193,7 +201,6 @@ function show(n){
   if(step===2 && n!==2)closePayment()
   error('')
   step=n
-  if(!test && offerPilot)$('startPilot').textContent=n===2?'Choose a payment plan →':'Use Square test checkout →'
   stages.forEach((id,i)=>$(id).hidden=i!==n)
   all('.steps span').forEach((el,i)=>i===n?el.setAttribute('aria-current','step'):el.removeAttribute('aria-current'))
   $('prev').hidden=n===0||n===3
@@ -208,32 +215,32 @@ function show(n){
 }
 function updateButtons(){
   const q=plan()
-  const needsCard=!q.check && sandbox && step===2 && Boolean(q.today)
+  const needsCard=!q.check && (live||sandbox) && step===2 && Boolean(q.today)
   const wallet=method()!=='card'
   $('next').hidden=step===3 || !!renewalSource || (step===2 && !canSubmit())
   $('next').disabled=busy || locked || (needsCard && !card)
   $('prev').disabled=busy
-  $('next').textContent=busy?'Processing…':['Continue →',q.today?'Review & pay →':'Review listing →',
-    q.interest?'Submit test inquiry':
-    q.check?'Send for check verification →':wallet?'Verify renewal card →':'Pay '+dollars(q.today)+' · Test only',''][step]
+  $('next').textContent=busy?'Processing…':['Continue →',q.today&&checkoutEnabled()?'Review & pay →':'Review listing →',
+    q.interest?(live?'Submit inquiry':'Submit test inquiry'):
+    q.check?'Send for check verification →':wallet?'Verify renewal card →':'Pay '+dollars(q.today)+(live?'':' · Test only'),''][step]
 }
 function review(){
   const q=plan()
-  $('reviewHeading').textContent=q.today?'Review & pay':'Review your listing'
+  $('reviewHeading').textContent=q.today&&checkoutEnabled()?'Review & pay':'Review your listing'
   $('review').replaceChildren(node('p',value('name')+' · '+category().name),
     node('p','Account email · '+value('email')),node('p',services().map(x=>labels[x]).join(' + ')))
-  $('checkout').hidden=!q.today
-  if(hostedDemo && canSubmit())void verifyOwner()
-  $('jump').hidden=q.check || !sandbox || !q.today
-  $('contact').hidden=test
+  $('checkout').hidden=!q.today||!checkoutEnabled()
+  if((live||hostedDemo) && canSubmit())void verifyOwner()
+  $('jump').hidden=q.check || !(live||sandbox) || !q.today
+  $('contact').hidden=canSubmit()
   $('accept').checked=$('recurring').checked=false
   $('signature').value=''
-  if(!test && offerPilot)$('instructions').textContent='You can request a quote by email below. You can continue to Square above without re-entering this listing.'
-  else if(!canSubmit())$('instructions').textContent=q.reason+(test?' Use Back to change your selection. Nothing was submitted.':'')
+  if(!canSubmit())$('instructions').textContent=(q.reason||'Online payment is unavailable. You can contact APNN for a quote.')+(checkoutEnabled()?' Use Back to change your selection. Nothing was submitted.':'')
   else if(q.interest)$('instructions').textContent='This inquiry carries no charges.'
+  else if(live)$('instructions').textContent=q.check?'Your listing will be reviewed after APNN verifies your check.':'APNN will review your listing after payment. Your listing becomes public only after approval.'
   else $('instructions').textContent=lab?.simulated?lab.banner:'Your listing will be reviewed before publication. No real funds will be transferred.'
-  if(!test)inquiry()
-  if(!q.today)return
+  if(!canSubmit())inquiry()
+  if(!q.today||!checkoutEnabled())return
   $('legal').value=value('name')
   $('today').value=businessDate()
   $('terms').textContent=catalog.terms
@@ -245,7 +252,7 @@ function review(){
     node('p','Cancel anytime in My Business → Billing. Cancellation does not automatically refund earlier payments.'))
   $('review').append(scheduleBox)
   updateAuthorization()
-  if(sandbox && !q.check)openPayment(q)
+  if((live||sandbox) && !q.check)openPayment(q)
 }
 function updateAuthorization(){
   const q=plan(), wallet=walletNames[method()]
@@ -253,9 +260,9 @@ function updateAuthorization(){
   $('recurring').checked=$('autopay').checked=false
   $('renewalConsent').hidden=!wallet
   $('cardTitle').textContent=wallet?'Card for monthly payments only':'Credit or debit card'
-  $('authorization').textContent=q.prepaid?(q.check?'I will pay APNN by check for ':'I authorize a single Square test payment of ')+dollars(q.today)+' for 12 months. No automatic renewal.':'I authorize APNN to charge '+dollars(q.today)+' today'+
+  $('authorization').textContent=q.prepaid?(q.check?'I will pay APNN by check for ':live?'I authorize a single Square payment of ':'I authorize a single Square test payment of ')+dollars(q.today)+' for 12 months. No automatic renewal.':'I authorize APNN to charge '+dollars(q.today)+' today'+
     (wallet?' using '+wallet:' and save this card with Square')+
-    ' for this test. I agree to pay '+schedule(q,value('today'))+' I can cancel at any time.'
+    (live?'. I agree to pay ':' for this test. I agree to pay ')+schedule(q,value('today'))+' I can cancel at any time.'
   updateButtons()
 }
 function clearRenewal(){
@@ -285,11 +292,11 @@ async function openPayment(q){
   target.id='square-card-'+version
   $('card').replaceChildren(target)
   $('cardbox').hidden=false
-  $('cardStatus').textContent='Loading the Square test form…'
+  $('cardStatus').textContent=live?'Loading Square…':'Loading the Square test form…'
   $('retrySquare').hidden=true
   let attached
   try{
-    attached=await attachSquareCard(squareSandbox,target)
+    attached=await attachSquareCard(api,target)
     if(version!==renderId || !attached)return destroy(attached?.card)
     card=attached.card
     $('cardStatus').textContent=''
@@ -300,7 +307,7 @@ async function openPayment(q){
     $('retrySquare').hidden=false
     return
   }
-  if(q.prepaid || squareSandbox.wallets!==true)return
+  if(q.prepaid || api.wallets!==true)return
   for(const name of Object.keys(walletNames)){
     const area=node('div','','wallet-button')
     area.id=name+'-'+version
@@ -388,7 +395,7 @@ async function payWallet(wallet){
 }
 const ownerMessages={
   email:'Use a valid business email separate from APNN staff. Select Back to change it. No payment was submitted.',
-  limited:'This demo has reached its submission limit. Try again later. No payment was submitted.',
+  limited:'Too many attempts. Try again later. No payment was submitted.',
   unavailable:'The email check could not complete. Please try again. No payment was submitted.',
   ok:'Business email accepted. New owners will get their password link after APNN approval.'
 }
@@ -403,7 +410,7 @@ async function verifyOwner(){
   const box=$('emailCheck')
   box.hidden=false
   box.textContent='Checking the business email…'
-  const state=await checkOwnerEmail(squareSandbox,value('email')).catch(()=>'unavailable')
+  const state=await checkOwnerEmail(api,value('email')).catch(()=>'unavailable')
   if(id!==emailCheckId)return false
   box.textContent=ownerMessages[state]
   if(state!=='ok' && busy)error(ownerMessages[state])
@@ -414,15 +421,15 @@ async function checkout(){
   if(!canSubmit())return
   if(lab&&!labRecipientAllowed(d.email,approvedLabEmail))return error($('emailHelp').textContent)
   if(local&&!/@example\.(test|org|com)$/i.test(d.email))return error('Use an example.test address for this local test.')
-  if(hostedDemo && !await verifyOwner())return
+  if((live||hostedDemo) && !await verifyOwner())return
   if(!q.interest && value('today')!==businessDate())return refreshAgreement()
   let token=''
-  if(q.today && sandbox && !q.check){
-    if(!card)return error('Wait for the test card form to load.')
+  if(q.today && (live||sandbox) && !q.check){
+    if(!card)return error('Wait for the card form to load.')
     if(method()!=='card' && !wallets[method()])return error('That wallet is unavailable. Choose the card option.')
     const details=cardDetails(d.profile,d.email,q.today,method())
     const result=await card.tokenize(q.prepaid?{...details,intent:'CHARGE'}:details)
-    if(result.status!=='OK'||!result.token)return error('Check the Square test card details and try again.')
+    if(result.status!=='OK'||!result.token)return error('Check the Square card details and try again.')
     token=result.token
     if(method()!=='card')return authorizeRenewal(token)
   } else if(q.today && local && !q.check) token='cnon:card-nonce-ok'
@@ -450,6 +457,19 @@ async function submitOrder(d,payment){
       clearRenewal()
       return error(lab?'Only local test orders with an @example.test account are allowed. No order was confirmed.':'Checkout is unavailable. No order was confirmed.')
     }
+    if(live){
+      const check=payment.agreement?.billing==='check'
+      const messages={
+        paid:['Payment received',dollars(data.total_cents)+' paid. APNN will review your listing. After approval, new owners receive a password link by email. Returning owners keep their password. Sign in under Settings → Business Login.'],
+        interest:['Inquiry received','Sponsorship requires a separate agreement. No charge.'],
+        manual_review:['APNN review required',check?'No card was charged. Contact APNN to arrange check verification.':'Contact APNN with this reference before trying again.'],
+        processing:['Payment being checked','Do not pay again. Contact APNN with the reference below.'],
+        declined:['Payment declined','Your card was declined. Contact APNN with this reference before starting another order.']
+      }
+      const [title,message]=messages[data.status]
+      $('result').textContent=title
+      $('message').textContent=message
+    }else{
     $('result').textContent={paid:'Test payment received',interest:'Test inquiry received',manual_review:'APNN review required',processing:'Payment being checked'}[data.status]
     if(lab){
       $('labReview').href=lab.reviewLink(id)
@@ -470,6 +490,7 @@ async function submitOrder(d,payment){
       }
     }else{
       $('message').textContent=payment.agreement?.billing==='check' && data.status==='manual_review'?'APNN must verify your test check and review your application. No card was charged.':data.status==='interest'?'Sponsorship requires a separate agreement. No charge.':'Keep the reference below and contact APNN before trying again.'
+    }
     }
   }catch{
     $('result').textContent='We could not confirm the result'
@@ -506,7 +527,7 @@ form.onsubmit=async event=>{
   if(step<2)return show(step+1)
   error('')
   setBusy(true)
-  try{await checkout()}catch{error('The test payment could not start. Please check your payment method.')}
+  try{await checkout()}catch{error('Payment could not start. Please check your payment method.')}
   finally{setBusy(false)}
 }
 $('retrySquare').onclick=()=>openPayment(plan())
@@ -548,13 +569,23 @@ async function loadDirectory(source,withPricing){
   return {groups,categories,catalog:billing[0],rates:tiers}
 }
 function configureMode(){
+  if(live){
+    $('test').hidden=true
+    $('emailHelp').textContent='Use a business email you can access. After approval, new owners receive a link to set their password.'
+    $('paymentNote').textContent='Your credit or debit card will be charged the amount shown when you select Pay.'
+    $('testCard').hidden=true
+    return
+  }
+  if(sandbox){
+    $('provider').textContent='Square Sandbox'
+    $('paymentNote').textContent='Use a test card only. No real money will move.'
+  }
   $('test').hidden=false
   $('test').textContent=lab?lab.banner:
     local?'Local demo · Fictional businesses only. Payments and email are simulated.':
     sandbox?'Demo · Use fictional details, your business email and the test card below. APNN will receive your submission for review. No real charges.':
-    offerPilot?'Request a quote by email or try the Square demo. Real payments are off.':
     'Inquiries only · Online checkout is not available on this page. Preview your listing and email APNN for a quote.'
-  $('emailHelp').textContent=lab?'Use a test address such as owner@example.test.':test?'Use the approved test email.':'Use the email you want to manage this listing with.'
+  $('emailHelp').textContent=lab?'Use a test address such as owner@example.test.':checkoutEnabled()?'Use the approved test email.':'Use the email you want to manage this listing with.'
   if(sandbox){
     for(const x of all('input[autocomplete]'))x.autocomplete='off'
     $('signature').placeholder='Use a fictional name'
@@ -573,55 +604,22 @@ function installDirectory(directory){
   categories=directory.categories
   catalog=directory.catalog
   rates=directory.rates
-  $('pilotEntry').hidden=test || !offerPilot
   $('reader').hidden=true
   $('group').replaceChildren(new Option('Choose a group',''),...groups.map(g=>new Option(g.name,g.id)))
-  $('import').hidden=!test || hostedDemo
-  $('billingHelp').hidden=$('quoteHelp').hidden=!test
+  $('import').hidden=live || !checkoutEnabled() || hostedDemo
+  $('billingHelp').hidden=$('quoteHelp').hidden=!catalog
   $('next').disabled=false
   $('sample').disabled=!lab
-}
-$('startPilot').onclick=async()=>{
-  if(!offerPilot || test || busy || locked || step===3)return
-  error('')
-  const button=$('startPilot')
-  const label=button.textContent
-  button.textContent='Loading test checkout…'
-  button.disabled=true
-  busy=true
-  form.inert=true
-  try{
-    const directory=await loadDirectory(squareSandbox,true)
-    const selection=pilotSelection(directory,group(),category())
-    if(!selection)throw Error('unmatched')
-    const extra=new Map(all('#extra input').map(x=>[x.dataset.field,x.value]))
-    // Keep the draft in the current DOM. Only the mode goes in the URL.
-    history.replaceState(null,'',pilotUrl)
-    sandbox=hostedDemo=test=true
-    api=squareSandbox
-    configureMode()
-    installDirectory(directory)
-    $('group').value=selection.groupId
-    selectGroup()
-    $('category').value=selection.categoryId
-    for(const input of all('#extra input'))input.value=extra.get(input.dataset.field) ?? ''
-    selectCategory()
-  }catch(err){
-    error(err.message==='unmatched'?'This category does not match the test directory. Your listing is still here. Choose a different category or request a quote.':'Square test checkout could not open. Please try again. Nothing was submitted.')
-    return
-  }finally{
-    form.inert=false
-    busy=false
-    button.disabled=false
-    button.textContent=label
-  }
-  show(0)
 }
 async function start(){
   const params=new URLSearchParams(location.search)
   if(!local && (params.has('pilot') || squareSandbox?.localLab || squareSandbox?.sandboxSite) && !sandbox){
     $('group').replaceChildren(new Option('Sandbox unavailable',''))
     return error('The APNN test checkout is unavailable at this address. Open the demo from the APNN home page.')
+  }
+  if(!local && !sandbox && window.top===window && window.isSecureContext){
+    const config=await liveConfiguration(location.href,reader).catch(()=>null)
+    if(config){api=config;live=true}
   }
   configureMode()
   if(lab){
@@ -636,7 +634,8 @@ async function start(){
       $('emailHelp').textContent='This Square Sandbox test uses the approved test account shown here.'
     }
   }
-  const directory=await loadDirectory(api,test)
+  const directory=await loadDirectory(api,checkoutEnabled()||api===reader)
+  if(!local && !sandbox && (!/^live-[\w-]+$/.test(directory.catalog?.version)||/\b(test|testing|sandbox|demo)\b/i.test(directory.catalog?.terms)))throw Error()
   installDirectory(directory)
   let link=directoryLink(directory,params)
   // Links from the editorial app may be opened directly in the sandbox.

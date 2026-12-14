@@ -2,14 +2,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><title>List your business | Ascension Parish News Now</title>
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self';
-  script-src 'self' https://sandbox.web.squarecdn.com https://pay.google.com;
-  frame-src https://sandbox.web.squarecdn.com https://pay.google.com;
-  connect-src 'self' https://*.supabase.co https://sandbox.web.squarecdn.com https://pci-connect.squareupsandbox.com https://o160250.ingest.sentry.io https://pay.google.com https://google.com https://account.google.com https://www.google.com http://127.0.0.1:* http://localhost:*;
-  style-src 'self' 'unsafe-inline' https://sandbox.web.squarecdn.com https://pay.google.com;
+  script-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
+  frame-src https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
+  connect-src 'self' https://*.supabase.co https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com https://o160250.ingest.sentry.io https://pay.google.com https://google.com https://account.google.com https://www.google.com http://127.0.0.1:* http://localhost:*;
+  style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css?v=entry-1"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=terms-4"></script></head>
+<script type="module" src="./form.js?v=checkout-5"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
@@ -19,11 +19,6 @@
 <p role="alert" id="error" tabindex="-1" hidden></p>
 <div class="workspace">
 <form id="signup">
-<section id="pilotEntry" hidden aria-labelledby="entryTitle">
-  <strong id="entryTitle">Want to try the checkout?</strong>
-  <p id="entryInfo">Use fictional details and a business email you control. Test payments go to the APNN review team. No real charges.</p>
-  <button id="startPilot" type="button" class="btn" aria-describedby="entryInfo">Use Square test checkout →</button>
-</section>
 <section id="categoryStep">
 <h2>Where should customers find you?</h2><p>Pick your main business activity. Choose a service below to see what’s included.</p>
 <button id="sample" hidden type="button" class="quiet" disabled>Try a sample restaurant →</button>
@@ -36,8 +31,8 @@
 <p id="planDetail"></p>
 </div>
 <p id="billingHelp" hidden>For a job listing, use Post a job above.</p>
-<label class="choice"><input type="checkbox" name="service" value="directory" checked><span>Business Directory<small>Help local customers find your business and see your hours, services and contact details.</small></span></label>
-<label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<small>Share weekly offers. Requires an active listing. When added to your new listing, both services share the same payment plan and end date.</small></span></label>
+<label class="choice"><input type="checkbox" name="service" value="directory" checked><span>Business Directory<b id="directoryRate"></b><small>Help local customers find your business and see your hours, services and contact details.</small></span></label>
+<label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<b id="weekendRate"></b><small>Share weekly offers. Requires an active listing. When added to your new listing, both services share the same payment plan and end date.</small></span></label>
 <label class="choice"><input type="checkbox" name="service" value="bid"><span>Bid for the Top Spot<small>Express interest only. Any sponsorship must be agreed to separately in writing.</small></span></label>
 </fieldset><label class="check"><input type="checkbox" id="listed">I already have a listing or have paid an onboarding fee.</label>
 <p id="eligibility" role="status" hidden></p>
@@ -76,8 +71,8 @@
 <label>Full name as your signature<input id="signature" required maxlength="160" autocomplete="name"></label></div>
 <label class="check"><input id="accept" type="checkbox" required>I am authorized to sign for this business and accept the services, pricing and agreement above.</label>
 <div id="cardbox" hidden tabindex="-1">
-  <div class="pay-heading"><h3>Payment</h3><span>Square Sandbox</span></div>
-  <p>Use a test card only. No real money will move.</p>
+  <div class="pay-heading"><h3>Payment</h3><span id="provider">Square</span></div>
+  <p id="paymentNote"></p>
   <div id="testCard" hidden><strong>Square test Visa</strong><span>4111 1111 1111 1111</span><small>Expires 12/30 · CVV 111 · ZIP 70737</small></div>
   <fieldset id="methodChoice" hidden>
     <legend>How would you like to pay today?</legend>
@@ -94,7 +89,7 @@
   </div>
 </div>
 <label class="check"><input id="recurring" type="checkbox" required><span id="authorization"></span></label>
-<label id="renewalConsent" class="check" hidden><input type="checkbox" id="autopay" required><span>I authorize Square to save the card above for monthly test payments. Only my wallet will be charged today.</span></label>
+<label id="renewalConsent" class="check" hidden><input type="checkbox" id="autopay" required><span>I authorize Square to save the card above for monthly payments. Only my wallet will be charged today.</span></label>
 <div id="walletConfirm" hidden>
   <p id="walletInstructions" tabindex="-1"></p>
   <div id="walletButtons"></div>
