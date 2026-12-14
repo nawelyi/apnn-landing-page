@@ -38,7 +38,11 @@ test('new business forms disclose monthly billing, cancellation and no duplicate
   assert.match(logic,/per month starting .*until canceled/)
   assert.match(logic,/first month\. The onboarding fee is charged only once/)
   assert.match(logic,/My Business → Billing/)
-  assert.doesNotMatch(form+logic+site,/12[- ]month|twelve month|11 more months|annual agreement|yearly commitment/i)
+  assert.doesNotMatch(form+logic+site,/11 more months|annual agreement required|yearly commitment/i)
+  assert.match(form,/12 months · pay once by card/)
+  assert.match(form,/id="salesperson" required/)
+  assert.match(logic,/No automatic renewal/)
+  assert.match(logic,/intent:'CHARGE'/)
 })
 test('No online charges for existing, ambiguous or unavailable plans',()=>{
   for(const args of [[catalog,['directory'],'standard',true],[catalog,['weekend']],[catalog,['hiring','directory']],[catalog,['directory'],'review'],[null,['directory']],[{},['directory']],[catalog,[]]]){

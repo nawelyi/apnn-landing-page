@@ -9,7 +9,7 @@
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css?v=entry-1"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=reader-3"></script></head>
+<script type="module" src="./form.js?v=terms-4"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
@@ -30,10 +30,14 @@
 <label>Business group<select id="group" required><option value="">Loading groups…</option></select></label>
 <label>Directory category<select id="category" required><option value="">Select your group first</option></select></label>
 <fieldset><legend>Services</legend>
-<p><strong>Month to month. Cancel anytime.</strong> Your first payment includes month one and any one-time onboarding fee. After that, you pay only the monthly rate until you cancel.</p>
+<p><strong>Month to month. Cancel anytime.</strong> You can also cover a year in one payment. A new listing includes a one-time onboarding fee.</p>
+<div id="paymentOptions" hidden>
+<label>Payment plan<select id="billing"><option value="monthly">Monthly · cancel anytime</option><option value="annual">12 months · pay once by card</option><option value="check">12 months · bring a check to APNN</option></select></label>
+<p id="planDetail"></p>
+</div>
 <p id="billingHelp" hidden>For a job listing, use Post a job above.</p>
 <label class="choice"><input type="checkbox" name="service" value="directory" checked><span>Business Directory<small>Help local customers find your business and see your hours, services and contact details.</small></span></label>
-<label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<small>Share weekly offers. Requires an active listing. When added to your new listing, both services renew and cancel together.</small></span></label>
+<label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<small>Share weekly offers. Requires an active listing. When added to your new listing, both services share the same payment plan and end date.</small></span></label>
 <label class="choice"><input type="checkbox" name="service" value="bid"><span>Bid for the Top Spot<small>Express interest only. Any sponsorship must be agreed to separately in writing.</small></span></label>
 </fieldset><label class="check"><input type="checkbox" id="listed">I already have a listing or have paid an onboarding fee.</label>
 <p id="eligibility" role="status" hidden></p>
@@ -65,6 +69,7 @@
 <a id="jump" class="quiet" href="#cardbox" hidden>Go to Square card fields ↓</a>
 <p hidden id="emailCheck" role="status"></p>
 <div id="checkout" hidden>
+<label>Salesperson<select id="salesperson" required><option value="">Who helped you with this listing?</option><option>Nawel</option><option>Nikki</option></select></label>
 <details open><summary>APNN service agreement</summary><p id="terms" tabindex="0"></p></details>
 <label>Legal business name<input id="legal" required maxlength="180"></label>
 <div class="pair"><label>Agreement start date<input id="today" readonly></label>

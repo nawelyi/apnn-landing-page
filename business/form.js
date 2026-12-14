@@ -27,7 +27,13 @@ const group = ()=>groups.find(g=>g.id===$('group').value)
 const category = ()=>categories.find(c=>c.id===$('category').value && c.group_id===group()?.id)
 const rate = ()=>rates.find(r=>r.category_id===category()?.id)
 const restaurant = ()=>rate()?.restaurant ?? group()?.name.toLowerCase()==='restaurants'
-const plan = ()=>quote(catalog, services(), rate()?.tier ?? (group()?.name.toLowerCase()==='restaurants'?'standard':'review'),$('listed').checked)
+const term = ()=>test && services().includes('directory') ? $('billing').value : 'monthly'
+const baseQuote = ()=>quote(catalog, services(), rate()?.tier ?? (group()?.name.toLowerCase()==='restaurants'?'standard':'review'),$('listed').checked)
+const plan = ()=>{
+  const q=baseQuote()
+  if(!q.today || term()==='monthly')return q
+  return {...q,prepaid:true,check:term()==='check',today:q.setup+12*q.first,monthly:0,first:q.first*12}
+}
 const canSubmit = ()=>test && Boolean(plan().today || plan().interest)
 const node = (type,text='',cls='')=>Object.assign(document.createElement(type),{textContent:text,className:cls})
 const value = key=>$(key).value.trim()
@@ -43,6 +49,9 @@ function line(label,price){
 }
 function showPrice(){
   const box=$('cost'), q=plan()
+  $('paymentOptions').hidden=!test || !services().includes('directory')
+  $('planDetail').textContent=q.prepaid?(q.check?'APNN must verify your check. No card required. ':'')+'No automatic renewal.':'The first payment covers month one. Cancel anytime.'
+  $('testCard').hidden=!sandbox || q.check
   const products=services()
   const needsCategory=products.includes('directory') && !products.includes('hiring') && !$('listed').checked
   $('eligibility').hidden=!test || (!category() && (!q.reason || needsCategory))
@@ -55,10 +64,15 @@ function showPrice(){
   box.append(node('p',category().name),node('p',services().map(x=>labels[x]).join(' + ')))
   if(q.reason) return box.append(node('p',!test && offerPilot ? 'Ask APNN for a quote or try Square to preview test pricing.' : q.reason))
   box.append(node('strong',dollars(q.today)),node('p',step===3?'Initial test amount':'Due today · test only'),
-    line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),
+    line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months':'First month',dollars(q.first)),
     node('p',schedule(q,businessDate())))
 }
 function schedule(q,start){
+  if(q.prepaid){
+    const [year,m,d]=start.split('-').map(Number)
+    const ends=new Date(Date.UTC(year+1,m-1,Math.min(d,new Date(Date.UTC(year+1,m,0)).getUTCDate())))
+    return 'Service ends '+calendarDate(ends.toISOString().slice(0,10))+'. No automatic renewal.'
+  }
   return dollars(q.monthly)+' per month starting '+calendarDate(renewalDate(start))+' until canceled.'
 }
 function profile(){
@@ -179,7 +193,7 @@ function show(n){
   if(step===2 && n!==2)closePayment()
   error('')
   step=n
-  if(!test && offerPilot)$('startPilot').textContent=n===2?'Continue to Square test checkout →':'Use Square test checkout →'
+  if(!test && offerPilot)$('startPilot').textContent=n===2?'Choose a payment plan →':'Use Square test checkout →'
   stages.forEach((id,i)=>$(id).hidden=i!==n)
   all('.steps span').forEach((el,i)=>i===n?el.setAttribute('aria-current','step'):el.removeAttribute('aria-current'))
   $('prev').hidden=n===0||n===3
@@ -194,14 +208,14 @@ function show(n){
 }
 function updateButtons(){
   const q=plan()
-  const needsCard=sandbox && step===2 && Boolean(q.today)
+  const needsCard=!q.check && sandbox && step===2 && Boolean(q.today)
   const wallet=method()!=='card'
   $('next').hidden=step===3 || !!renewalSource || (step===2 && !canSubmit())
   $('next').disabled=busy || locked || (needsCard && !card)
   $('prev').disabled=busy
   $('next').textContent=busy?'Processing…':['Continue →',q.today?'Review & pay →':'Review listing →',
     q.interest?'Submit test inquiry':
-    wallet?'Verify renewal card →':'Pay '+dollars(q.today)+' · Test only',''][step]
+    q.check?'Send for check verification →':wallet?'Verify renewal card →':'Pay '+dollars(q.today)+' · Test only',''][step]
 }
 function review(){
   const q=plan()
@@ -210,7 +224,7 @@ function review(){
     node('p','Account email · '+value('email')),node('p',services().map(x=>labels[x]).join(' + ')))
   $('checkout').hidden=!q.today
   if(hostedDemo && canSubmit())void verifyOwner()
-  $('jump').hidden=!sandbox || !q.today
+  $('jump').hidden=q.check || !sandbox || !q.today
   $('contact').hidden=test
   $('accept').checked=$('recurring').checked=false
   $('signature').value=''
@@ -223,14 +237,15 @@ function review(){
   $('legal').value=value('name')
   $('today').value=businessDate()
   $('terms').textContent=catalog.terms
-  $('review').append(line('One-time onboarding',dollars(q.setup)),line('First month',dollars(q.first)),line('Due today',dollars(q.today)))
+  $('review').append(line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months':'First month',dollars(q.first)),line('Due today',dollars(q.today)))
   const scheduleBox=node('div','','payment-schedule')
-  scheduleBox.append(node('strong','Month to month'),node('p',schedule(q,value('today'))),
+  if(q.prepaid)scheduleBox.append(node('strong',q.check?'Pay in full by check':'Pay in full by card'),node('p',schedule(q,value('today'))))
+  else scheduleBox.append(node('strong','Month to month'),node('p',schedule(q,value('today'))),
     node('p','Today’s payment covers the first month. The onboarding fee is charged only once.'),
     node('p','Cancel anytime in My Business → Billing. Cancellation does not automatically refund earlier payments.'))
   $('review').append(scheduleBox)
   updateAuthorization()
-  if(sandbox)openPayment(q)
+  if(sandbox && !q.check)openPayment(q)
 }
 function updateAuthorization(){
   const q=plan(), wallet=walletNames[method()]
@@ -238,7 +253,7 @@ function updateAuthorization(){
   $('recurring').checked=$('autopay').checked=false
   $('renewalConsent').hidden=!wallet
   $('cardTitle').textContent=wallet?'Card for monthly payments only':'Credit or debit card'
-  $('authorization').textContent='I authorize APNN to charge '+dollars(q.today)+' today'+
+  $('authorization').textContent=q.prepaid?(q.check?'I will pay APNN by check for ':'I authorize a single Square test payment of ')+dollars(q.today)+' for 12 months. No automatic renewal.':'I authorize APNN to charge '+dollars(q.today)+' today'+
     (wallet?' using '+wallet:' and save this card with Square')+
     ' for this test. I agree to pay '+schedule(q,value('today'))+' I can cancel at any time.'
   updateButtons()
@@ -285,7 +300,7 @@ async function openPayment(q){
     $('retrySquare').hidden=false
     return
   }
-  if(squareSandbox.wallets!==true)return
+  if(q.prepaid || squareSandbox.wallets!==true)return
   for(const name of Object.keys(walletNames)){
     const area=node('div','','wallet-button')
     area.id=name+'-'+version
@@ -323,7 +338,7 @@ function inquiry(){
 function agreement(q){
   if(q.interest)return {}
   return {version:catalog.version,legal_name:value('legal'),signature:value('signature'),
-    start_date:value('today'),accepted:$('accept').checked,recurring:$('recurring').checked,amount_cents:q.today,monthly_cents:q.monthly,
+    start_date:value('today'),accepted:$('accept').checked,billing:term(),salesperson:value('salesperson'),recurring:!q.prepaid && $('recurring').checked,amount_cents:q.today,monthly_cents:q.monthly,
     ...(method()!=='card'?{autopay_card_consent:$('autopay').checked}:{})}
 }
 function refreshAgreement(){
@@ -402,14 +417,15 @@ async function checkout(){
   if(hostedDemo && !await verifyOwner())return
   if(!q.interest && value('today')!==businessDate())return refreshAgreement()
   let token=''
-  if(q.today && sandbox){
+  if(q.today && sandbox && !q.check){
     if(!card)return error('Wait for the test card form to load.')
     if(method()!=='card' && !wallets[method()])return error('That wallet is unavailable. Choose the card option.')
-    const result=await card.tokenize(cardDetails(d.profile,d.email,q.today,method()))
+    const details=cardDetails(d.profile,d.email,q.today,method())
+    const result=await card.tokenize(q.prepaid?{...details,intent:'CHARGE'}:details)
     if(result.status!=='OK'||!result.token)return error('Check the Square test card details and try again.')
     token=result.token
     if(method()!=='card')return authorizeRenewal(token)
-  } else if(q.today && local) token='cnon:card-nonce-ok'
+  } else if(q.today && local && !q.check) token='cnon:card-nonce-ok'
   await submitOrder(d,{agreement:agreement(q),source_id:token})
 }
 async function submitOrder(d,payment){
@@ -453,7 +469,7 @@ async function submitOrder(d,payment){
         $('labReview').hidden=false
       }
     }else{
-      $('message').textContent=data.status==='interest'?'Sponsorship requires a separate agreement. No charge.':'Keep the reference below and contact APNN before trying again.'
+      $('message').textContent=payment.agreement?.billing==='check' && data.status==='manual_review'?'APNN must verify your test check and review your application. No card was charged.':data.status==='interest'?'Sponsorship requires a separate agreement. No charge.':'Keep the reference below and contact APNN before trying again.'
     }
   }catch{
     $('result').textContent='We could not confirm the result'
@@ -466,6 +482,7 @@ function setBusy(state){
   busy=state
   form.setAttribute('aria-busy',String(busy))
   for(const x of all('#reviewStep input'))x.disabled=busy||!!renewalSource
+  $('salesperson').disabled=busy
   $('changePayment').disabled=busy
   updateButtons()
 }
@@ -598,7 +615,7 @@ $('startPilot').onclick=async()=>{
     button.disabled=false
     button.textContent=label
   }
-  show(step)
+  show(0)
 }
 async function start(){
   const params=new URLSearchParams(location.search)
