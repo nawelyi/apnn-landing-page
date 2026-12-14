@@ -12,3 +12,12 @@ export function pilotSelection(directory, group, category) {
   if (matches.length !== 1) return null
   return {groupId:target.id, categoryId:matches[0].id}
 }
+
+// IDs are hints only. The live catalog controls visibility, fields and rates.
+export function directoryLink(directory,params) {
+  const one=k=>params.getAll(k).length===1?params.get(k):null
+  const group=directory.groups.find(g=>g.id===one('group'))
+  if(!group)return null
+  const category=directory.categories.find(c=>c.group_id===group.id&&c.id===one('category'))
+  return {groupId:group.id,categoryId:category?.id||''}
+}

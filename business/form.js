@@ -1,4 +1,4 @@
-import {pilotSelection} from './pilot-selection.js'
+import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {quote, businessDate, cents, dollars} from './pricing.js?v=monthly-2'
 import {checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=guest-2'
@@ -619,7 +619,15 @@ async function start(){
       $('emailHelp').textContent='This Square Sandbox test uses the approved test account shown here.'
     }
   }
-  installDirectory(await loadDirectory(api,test))
+  const directory=await loadDirectory(api,test)
+  installDirectory(directory)
+  const link=directoryLink(directory,params)
+  if(link){
+    $('group').value=link.groupId
+    selectGroup()
+    $('category').value=link.categoryId
+    selectCategory()
+  }
   showPrice()
   if(lab && params.get('example')==='restaurant')await upload(true,true)
 }
