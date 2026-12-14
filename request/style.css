@@ -1,0 +1,157 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    17px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    Arial,
+    sans-serif;
+  color: #eaf4ff;
+  background:
+    radial-gradient(ellipse at 5% 0, #123454, transparent 45%), #06111f;
+  min-height: 100vh;
+}
+main {
+  max-width: 780px;
+  margin: auto;
+  padding: 30px clamp(16px, 4vw, 40px) 74px;
+}
+a {
+  color: #ff955e;
+  text-underline-offset: 5px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  color: white;
+  font-weight: 900;
+  text-decoration: none;
+  letter-spacing: 2px;
+  font-size: 14px;
+}
+nav,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  padding: 20px 0;
+  margin-bottom: 32px;
+  border-bottom: 1px solid #32485c;
+}
+nav a {
+  font-size: 16px;
+  color: #bdcede;
+  font-weight: bold;
+  text-decoration: none;
+}
+nav a[aria-current],
+small {
+  color: #ff8842;
+}
+small {
+  font-weight: bold;
+  letter-spacing: 1.6px;
+}
+h1 {
+  font:
+    700 clamp(38px, 7vw, 60px)/1.06 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  margin: 16px 0;
+}
+p {
+  color: #c8d7e6;
+}
+form,
+details {
+  padding: clamp(16px, 3vw, 28px);
+  background: #0e1e32;
+  border: 1px solid #294058;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+input,
+textarea,
+select,
+button {
+  font: inherit;
+  padding: 12px;
+  background: #05111f;
+  color: white;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #486076;
+  border-radius: 9px;
+  margin: 6px 0 17px;
+}
+label,
+summary {
+  font-weight: 650;
+  min-width: 0;
+}
+label {
+  font-size: 16px;
+}
+input,
+textarea,
+select {
+  font-weight: 400;
+  font-size: 16px;
+}
+button,
+.links a {
+  cursor: pointer;
+  font-weight: 800;
+  background: #ff813c;
+  color: #06111f;
+  border: 0;
+}
+.links a {
+  padding: 12px 16px;
+  border-radius: 9px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+button:disabled {
+  opacity: 0.55;
+}
+summary {
+  cursor: pointer;
+}
+img.hero {
+  width: 100%;
+  border-radius: 13px;
+}
+footer {
+  margin-top: 40px;
+}
+a:hover {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 3px solid #fac684;
+  outline-offset: 3px;
+}
+@media (max-width: 550px) {
+  fieldset {
+    display: block;
+  }
+  nav {
+    gap: 12px;
+  }
+  nav a {
+    font-size: 14px;
+  }
+}

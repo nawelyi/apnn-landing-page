@@ -11,7 +11,9 @@ import { pilotEnabled } from '../business/square.js'
 const site = fileURLToPath(new URL('../', import.meta.url))
 const root = resolve(site, '../apnn-wcm')
 const work = resolve(site, '../../work/pilot-web')
-const base = '/pilot/wcm/'
+const production=process.argv.includes('--editorial')
+const base=production?'/wcm/':'/pilot/wcm/'
+const project=production?reader:squareSandbox
 const ref = 'xjytnzhlqnrfswhaamvg'
 assert.equal(squareSandbox.api, 'https://' + ref + '.supabase.co')
 assert.equal(squareSandbox.origin, 'https://' + readFileSync(join(site, 'CNAME'), 'utf8').trim())
@@ -26,17 +28,17 @@ await build({
   root, base, envDir: false, envPrefix: 'APNN_NO_ENV_', configLoader: 'runner',
   cacheDir: join(stage, 'cache'),
   define: {
-    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(squareSandbox.api),
-    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(squareSandbox.key),
+    'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(project.api),
+    'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(project.key),
   },
   plugins: [{
     name: 'pilot-head',
     transformIndexHtml(html) {
-      return html.replace('</title>', ' · TEST</title>').replace('<head>', `<head>
+      return html.replace('</title>',production?' · Editorial</title>':' · TEST</title>').replace('<head>', `<head>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ${squareSandbox.api} wss://${ref}.supabase.co; img-src https: 'self' data: blob:; media-src https: 'self' blob:">
-<style>.bar .edition-name::after{content:" · TEST"} .bar .edition-name{white-space:nowrap}</style>`)
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ${project.api} ${project.api.replace('https:', 'wss:')}; img-src https: 'self' data: blob:; media-src https: 'self' blob:">
+<style>.bar .edition-name::after{content:" · ${production?'Editorial':'TEST'}" } .bar .edition-name{white-space:nowrap}</style>`)
     }
   }],
   build: { outDir, sourcemap: false, emptyOutDir: false }
@@ -50,18 +52,18 @@ for (const file of readdirSync(outDir, {recursive:true,withFileTypes:true})) {
 }
 const js = readdirSync(join(outDir, 'assets')).filter(x=>x.endsWith('.js'))
   .map(x=>readFileSync(join(outDir, 'assets',x), 'utf8')).join('')
-assert.ok(js.includes(squareSandbox.key) && js.includes(squareSandbox.api))
+assert.ok(js.includes(project.key) && js.includes(project.api))
 // supabase-js itself checks the bare 'sb_secret_' prefix.
-assert.ok(!js.includes(reader.api) && !js.includes(reader.key) && !/sb_secret_[\w-]+|-----BEGIN .*PRIVATE KEY/.test(js))
+assert.ok(!js.includes((production?squareSandbox:reader).api) && !js.includes((production?squareSandbox:reader).key) && !/sb_secret_[\w-]+|-----BEGIN .*PRIVATE KEY/.test(js))
 const html = readFileSync(join(outDir, 'index.html'), 'utf8')
 assert.ok(html.includes(base+'assets/') && html.includes(base+'sections/brand.png'))
 const dest = join(site,base)
 mkdirSync(join(site, 'pilot'), {recursive:true})
 const prior = join(stage,'previous')
 if(existsSync(dest)){
-  assert.ok(readFileSync(join(dest,'index.html'),'utf8').includes(' · TEST</title>'))
+  assert.ok(readFileSync(join(dest,'index.html'),'utf8').includes(production?' · Editorial</title>':' · TEST</title>'))
   renameSync(dest,prior)
 }
 try{renameSync(outDir,dest)}
 catch(error){if(existsSync(prior))renameSync(prior,dest);throw error}
-console.log('Pilot WCM generated at ' + dest)
+console.log('WCM generated at ' + dest)

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src https://ucvppwnstnwagdbsfbzj.supabase.co; img-src 'self' https://ucvppwnstnwagdbsfbzj.supabase.co"
+    />
+    <title>Jobs &amp; sponsored offers · APNN</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="request.js"></script>
+  </head>
+  <body>
+    <main>
+      <a href="/" class="brand"
+        ><img width="60" height="60" src="/assets/logo.webp" alt="" />ASCENSION
+        PARISH NEWS NOW</a
+      >
+      <nav>
+        <a href="?type=jobs">Post a job</a
+        ><a href="?type=promotion">Promote an offer</a
+        ><a href="?type=services">Our services</a>
+      </nav>
+      <section id="services" hidden></section>
+      <section id="quote" hidden>
+        <small>BUSINESS DESK &nbsp; / &nbsp; REQUEST A QUOTE</small>
+        <h1></h1>
+        <p>
+          We’ll review your request and email you a quote. Nothing is charged or
+          published here.
+        </p>
+        <form>
+          <fieldset>
+            <label
+              >Business name<input
+                id="business"
+                autocomplete="organization"
+                maxlength="150"
+                required
+            /></label>
+            <label
+              >Contact email · private<input
+                type="email"
+                autocomplete="email"
+                id="email"
+                maxlength="254"
+                required
+            /></label>
+          </fieldset>
+          <label
+            ><span id="prompt"></span
+            ><input id="title" maxlength="110" required
+          /></label>
+          <div id="hiring">
+            <label
+              >Job category<select id="category">
+                <option value="">Choose a category</option>
+              </select></label
+            >
+            <fieldset>
+              <label>Work location<input id="location" maxlength="160" /></label
+              ><label
+                >Pay range · optional<input id="pay" maxlength="100"
+              /></label>
+            </fieldset>
+            <label
+              >How to apply · public email or URL<input
+                id="apply"
+                maxlength="500"
+            /></label>
+          </div>
+          <label id="schedule"
+            >Preferred dates<input id="dates" maxlength="90"
+          /></label>
+          <label
+            ><span id="details"></span
+            ><textarea id="body" rows="5" required maxlength="2000"></textarea>
+          </label>
+          <button disabled>Request a quote →</button>
+        </form>
+      </section>
+      <p role="status" tabindex="-1" id="status">Loading…</p>
+      <footer><a href="/business/">Business directory listings ↗</a></footer>
+    </main>
+  </body>
+</html>
