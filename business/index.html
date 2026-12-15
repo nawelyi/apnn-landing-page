@@ -9,7 +9,7 @@
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css?v=entry-1"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=checkout-5"></script></head>
+<script type="module" src="./form.js?v=bundle-1"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
@@ -20,29 +20,15 @@
 <div class="workspace">
 <form id="signup">
 <section id="categoryStep">
-<h2>Where should customers find you?</h2><p>Pick your main business activity. Choose a service below to see what’s included.</p>
+<h2>Where should customers find you?</h2><p>Pick your main business activity. Choose a category to see your rate.</p>
 <button id="sample" hidden type="button" class="quiet" disabled>Try a sample restaurant →</button>
 <label>Business group<select id="group" required><option value="">Loading groups…</option></select></label>
 <label>Directory category<select id="category" required><option value="">Select your group first</option></select></label>
-<fieldset><legend>Services</legend>
-<p><strong>Month to month. Cancel anytime.</strong> You can also cover a year in one payment. A new listing includes a one-time onboarding fee.</p>
-<div id="paymentOptions" hidden>
-<label>Payment plan<select id="billing"><option value="monthly">Monthly · cancel anytime</option><option value="annual">12 months · pay once by card</option><option value="check">12 months · bring a check to APNN</option></select></label>
-<p id="planDetail"></p>
-</div>
-<p id="billingHelp" hidden>For a job listing, use Post a job above.</p>
-<label class="choice"><input type="checkbox" name="service" value="directory" checked><span>Business Directory<b id="directoryRate"></b><small>Help local customers find your business and see your hours, services and contact details.</small></span></label>
-<label class="choice"><input type="checkbox" name="service" value="weekend"><span>Weekend Specials<b id="weekendRate"></b><small>Share weekly offers. Requires an active listing. When added to your new listing, both services share the same payment plan and end date.</small></span></label>
-<label class="choice"><input type="checkbox" name="service" value="bid"><span>Bid for the Top Spot<small>Express interest only. Any sponsorship must be agreed to separately in writing.</small></span></label>
-</fieldset><label class="check"><input type="checkbox" id="listed">I already have a listing or have paid an onboarding fee.</label>
-<p id="eligibility" role="status" hidden></p>
-<details id="quoteHelp" hidden><summary>When do I need a quote?</summary>
-<ul>
-  <li>APNN checks existing listings and previous setup fees to avoid duplicate charges.</li>
-  <li>Job listings and sponsored alerts are quoted separately.</li>
-  <li>Weekend Specials can be added to a new directory listing. On its own, APNN needs to verify your active listing first.</li>
-  <li>Some categories need a price from APNN. A Top Spot bid records interest only and is priced separately.</li>
-</ul></details>
+<fieldset><legend>Business Directory<b id="directoryRate"></b></legend>
+<p id="billingHelp" hidden></p>
+<p id="quoteHelp" hidden>New listings include a one-time onboarding fee. Job listings are priced separately.</p>
+<p id="eligibility" role="status" hidden></p></fieldset>
+
 <details id="import" hidden><summary>Load an existing test listing</summary><label>APNN sample file<input type="file" id="upload" accept="application/json,.json"></label></details>
 </section>
 <section id="profileStep" hidden>
@@ -57,7 +43,10 @@
 <label>Logo URL <small>Optional</small><input type="url" id="logo_url" maxlength="2048" pattern="https://.+" placeholder="https://"></label></div>
 <label><span id="orderLabel">Booking link</span> <small>Optional</small><input type="url" maxlength="2048" id="order_url" pattern="https://.+" placeholder="https://"></label>
 <div id="extra"></div>
-<div id="menuEditor" hidden><h3>Restaurant menu</h3><p>Add your dishes and prices. You can update availability after approval.</p><div id="dishes"></div><button type="button" class="quiet" id="add">+ Add dish</button></div>
+<fieldset id="paymentOptions" hidden><legend>Choose how to pay</legend>
+<p id="saving"></p>
+<label>Payment plan<select id="billing"><option value="monthly">Month to month. Cancel anytime.</option><option value="annual">12 months · pay once by card</option><option value="check">12 months · pay by check</option></select></label>
+<p id="planDetail" role="status"></p></fieldset>
 </section>
 <section id="reviewStep" hidden>
 <h2 id="reviewHeading">Review your listing</h2><div id="review"></div>
@@ -113,4 +102,4 @@
 <aside><section class="total" aria-live="polite"><h3>Plan summary</h3><div id="cost">Choose a business category to begin.</div></section>
 <section id="reader" hidden><div class="eyebrow">Reader preview</div><div class="listing" id="preview"></div></section></aside>
 </div></main>
-<template id="dish"><fieldset class="dish"><legend>Dish</legend><label>Dish name<input data-key="name" maxlength="150" required></label><label>Price ($)<input type="text" inputmode="decimal" data-key="price" pattern="[0-9]{1,6}([.][0-9]{1,2})?" required></label><label>Description <small>Optional</small><input data-key="description" maxlength="1000"></label><div class="buttons"><label class="check"><input type="checkbox" data-key="available" checked>Available</label><button class="quiet" type="button">Remove</button></div></fieldset></template></body></html>
+</body></html>

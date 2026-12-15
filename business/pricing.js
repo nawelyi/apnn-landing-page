@@ -27,3 +27,15 @@ export function cents(value) {
   const n = Number(m[1])*100+Number((m[2]||'').padEnd(2,'0'))
   return n<=10000000?n:null
 }
+
+export function directoryPlan(catalog, tier, term) {
+  const q=quote(catalog,['directory'],tier,false)
+  if (!q.today || term==='monthly') return q
+  const percent=catalog.annual_discount_percent??0
+  if (!['annual','check'].includes(term) || !Number.isInteger(percent) || percent<0 || percent>=100)
+    return {reason:'Refresh the page to confirm the current plan.'}
+  const gross=q.first*12
+  const savings=Math.round(gross*percent/100)
+  const first=gross-savings
+  return {...q,prepaid:true,check:term==='check',gross,percent,savings,first,today:q.setup+first,monthly:0}
+}

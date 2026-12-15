@@ -1,6 +1,6 @@
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
-import {quote, businessDate, cents, dollars} from './pricing.js?v=monthly-2'
+import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=bundle-1'
 import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-5'
 
 const $ = id=>document.getElementById(id)
@@ -15,7 +15,7 @@ const hostedDemo = sandbox && !lab
 const checkoutEnabled = ()=>local || sandbox || live
 let api = local ? {api:'http://127.0.0.1:55321',key:'sb_publishable_apnn_local'} : sandbox ? squareSandbox : reader
 let live=false
-const services = ()=>all('[name=service]:checked').map(x=>x.value)
+const services = ()=>catalog?.weekend===0?['directory','weekend']:['directory']
 const form = $('signup')
 let groups=[], categories=[], rates=[], catalog, step=0, card, busy=false, locked=false
 let renderId=0, wallets={}, renewalSource='', renewalTimeout
@@ -26,11 +26,11 @@ const category = ()=>categories.find(c=>c.id===$('category').value && c.group_id
 const rate = ()=>rates.find(r=>r.category_id===category()?.id)
 const restaurant = ()=>rate()?.restaurant ?? group()?.name.toLowerCase()==='restaurants'
 const term = ()=>catalog && services().includes('directory') ? $('billing').value : 'monthly'
-const baseQuote = ()=>quote(catalog, services(), rate()?.tier ?? (group()?.name.toLowerCase()==='restaurants'?'standard':'review'),$('listed').checked)
-const plan = ()=>{
-  const q=baseQuote()
-  if(!q.today || term()==='monthly')return q
-  return {...q,prepaid:true,check:term()==='check',today:q.setup+12*q.first,monthly:0,first:q.first*12}
+const plan = ()=>directoryPlan(catalog,rate()?.tier ?? (group()?.name.toLowerCase()==='restaurants'?'standard':'review'),term())
+function breakdown(q){
+  const rows=[line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months':'First month',dollars(q.gross??q.first))]
+  if(q.savings)rows.push(line('Annual savings · '+q.percent+'%', '−'+dollars(q.savings)))
+  return rows
 }
 const canSubmit = ()=>checkoutEnabled() && Boolean(plan().today || plan().interest)
 const node = (type,text='',cls='')=>Object.assign(document.createElement(type),{textContent:text,className:cls})
@@ -48,14 +48,16 @@ function line(label,price){
 function showPrice(){
   const box=$('cost'), q=plan()
   $('paymentOptions').hidden=!catalog || !services().includes('directory')
-  $('planDetail').textContent=q.prepaid?(q.check?'APNN must verify your check. No card required. ':'')+'No automatic renewal.':'The first payment covers month one. Cancel anytime.'
+  const pct=catalog?.annual_discount_percent
+  $('billingHelp').textContent=(catalog?.weekend===0?'Weekend Specials included. ':'')+'Pay monthly and cancel anytime, or prepay for 12 months'+(pct?' and save '+pct+'% on service.':'.')
+  $('saving').textContent=pct?'Save '+pct+'% on 12 months of service when you pay in full by card or check. The onboarding fee stays the same.':'Pay monthly or prepay one year.'
+  $('planDetail').textContent=q.reason || (q.prepaid?(q.check?'Payment pending until APNN verifies your check. ':'')+dollars(q.today)+' including onboarding. No automatic renewal.':dollars(q.today)+' today including onboarding. Then '+dollars(q.monthly)+' monthly until canceled.')
   $('testCard').hidden=!sandbox || q.check
   const products=services()
   if(catalog && !local && !sandbox){
-    $('weekendRate').textContent=' + '+dollars(catalog.weekend)+'/month'
     $('directoryRate').textContent=category() && ['standard','premium'].includes(rate()?.tier)?' · '+dollars(rate().tier==='premium'?catalog.premium_directory:catalog.directory)+'/month':''
   }
-  const needsCategory=products.includes('directory') && !products.includes('hiring') && !$('listed').checked
+  const needsCategory=products.includes('directory') && !products.includes('hiring')
   $('eligibility').hidden=!checkoutEnabled() || (!category() && (!q.reason || needsCategory))
   $('eligibility').textContent=q.reason || (q.today ?
     (live?(q.check?'Payment by check':'Square'):sandbox?'Square Sandbox':'Test checkout')+' · '+dollars(q.today)+' today. '+schedule(q,businessDate()):'')
@@ -65,14 +67,8 @@ function showPrice(){
   if(!category()) return box.append(node('p','Choose a category to see your plan.'))
   box.append(node('p',category().name),node('p',services().map(x=>labels[x]).join(' + ')))
   if(q.reason) return box.append(node('p',q.reason))
-  if(!sandbox && !local && products.includes('directory')){
-    const multiplier=q.prepaid?12:1
-    box.append(line(q.prepaid?'Directory · 12 months':'Directory · monthly',dollars(multiplier*(rate()?.tier==='premium'?catalog.premium_directory:catalog.directory))))
-    if(products.includes('weekend'))box.append(line(q.prepaid?'Weekend Specials · 12 months':'Weekend Specials · monthly',dollars(multiplier*catalog.weekend)))
-    if(products.includes('bid'))box.append(line('Top Spot · quote only',dollars(0)))
-  }
   box.append(node('strong',dollars(q.today)),node('p',!checkoutEnabled()?'Estimated initial cost':live?(q.check?'Amount due by check':step===3?'Order total':'Due today'):step===3?'Initial test amount':'Due today · test only'),
-    line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months':'First month',dollars(q.first)),
+    ...breakdown(q),
     node('p',checkoutEnabled()?schedule(q,businessDate()):q.prepaid?'12 months. No automatic renewal.':dollars(q.monthly)+' per month after the first month.'))
 }
 function schedule(q,start){
@@ -86,11 +82,7 @@ function schedule(q,start){
 function profile(){
   const p=Object.fromEntries(fields.map(k=>[k,value(k)]))
   p.fields=Object.fromEntries(all('#extra input').map(x=>[x.dataset.field,x.value.trim()]))
-  if(restaurant()) p.menu=all('.dish').map(row=>{
-    const read=k=>row.querySelector('[data-key="'+k+'"]')
-    return {name:read('name').value.trim(),description:read('description').value.trim(),
-      price_cents:cents(read('price').value),available:read('available').checked}
-  })
+  if(restaurant()) p.menu=[]
   return p
 }
 function display(){
@@ -109,26 +101,7 @@ function display(){
   for (const [k,t] of [['website','Website'],['order_url',$('orderLabel').textContent]]) {
     if(p[k] && $(k).validity.valid) box.append(Object.assign(node('a',t+' ↗'),{href:p[k],target:'_blank',rel:'noopener noreferrer'}))
   }
-  if(p.menu?.length)box.append(node('h3','Menu'))
-  for(const item of p.menu||[]){
-    box.append(line(item.name||'Dish', item.price_cents===null?'—':dollars(item.price_cents)))
-    if(!item.available)box.append(node('strong','Sold out'))
-    if(item.description)box.append(node('p',item.description))
-  }
   $('reader').hidden=step===0
-}
-function dish(item={}){
-  if(all('.dish').length>=100)return error('The menu holds up to 100 dishes.')
-  const row=$('dish').content.firstElementChild.cloneNode(true)
-  for(const x of row.querySelectorAll('input')){
-    const k=x.dataset.key
-    if(k==='available') x.checked=item.available!==false
-    else if(k==='price') x.value=Number.isSafeInteger(item.price_cents)?(item.price_cents/100).toFixed(2):''
-    else x.value=typeof item[k]==='string'?item[k]:''
-  }
-  row.querySelector('button').onclick=()=>{row.remove();display();$('add').focus()}
-  $('dishes').append(row)
-  return row
 }
 function selectGroup(){
   const list=categories.filter(c=>c.group_id===group()?.id)
@@ -147,13 +120,12 @@ function selectGroup(){
 function selectCategory(){
   $('categoryName').textContent=category()?group().name+' / '+category().name:''
   $('orderLabel').textContent=restaurant()?'Order or reservation link':'Booking link'
-  $('menuEditor').hidden=!restaurant()
   showPrice()
   display()
 }
 function draft(){
   return {format:'apnn-listing-1',demo:local||sandbox,group:group().name,category:category().name,email:value('email'),
-    services:services(),listed:$('listed').checked,profile:profile()}
+    services:services(),profile:profile()}
 }
 async function sampleRestaurant(){
   if(!lab)throw Error()
@@ -180,13 +152,9 @@ async function upload(sample=false,reviewNow=false){
     $('group').value=g.id
     selectGroup()
     $('category').value=c.id
-    for(const el of all('[name=service]'))el.checked=d.services.includes(el.value)
-    $('listed').checked=d.listed===true
     for(const k of fields)$(k).value=typeof p[k]==='string'?p[k]:''
     $('email').value=approvedLabEmail||d.email||''
     for(const x of all('#extra input')) x.value=p.fields?.[x.dataset.field]||''
-    $('dishes').replaceChildren()
-    for(const item of p.menu||[])dish(item)
     selectCategory()
     show(1)
     if(reviewNow && validate())show(2)
@@ -244,7 +212,7 @@ function review(){
   $('legal').value=value('name')
   $('today').value=businessDate()
   $('terms').textContent=catalog.terms
-  $('review').append(line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months':'First month',dollars(q.first)),line('Due today',dollars(q.today)))
+  $('review').append(...breakdown(q),line(q.check?'Due by check':'Due today',dollars(q.today)))
   const scheduleBox=node('div','','payment-schedule')
   if(q.prepaid)scheduleBox.append(node('strong',q.check?'Pay in full by check':'Pay in full by card'),node('p',schedule(q,value('today'))))
   else scheduleBox.append(node('strong','Month to month'),node('p',schedule(q,value('today'))),
@@ -462,7 +430,7 @@ async function submitOrder(d,payment){
       const messages={
         paid:['Payment received',dollars(data.total_cents)+' paid. APNN will review your listing. After approval, new owners receive a password link by email. Returning owners keep their password. Sign in under Settings → Business Login.'],
         interest:['Inquiry received','Sponsorship requires a separate agreement. No charge.'],
-        manual_review:['APNN review required',check?'No card was charged. Contact APNN to arrange check verification.':'Contact APNN with this reference before trying again.'],
+        manual_review:[check?'Pending check verification':'APNN review required',check?'No card was charged. Contact APNN to arrange check verification.':'Contact APNN with this reference before trying again.'],
         processing:['Payment being checked','Do not pay again. Contact APNN with the reference below.'],
         declined:['Payment declined','Your card was declined. Contact APNN with this reference before starting another order.']
       }
@@ -547,11 +515,10 @@ $('copy').onclick=async()=>{
 }
 $('group').onchange=selectGroup
 $('category').onchange=selectCategory
-$('add').onclick=()=>{dish()?.querySelector('input').focus();display()}
 form.oninput=event=>{
   event.target.setCustomValidity?.('')
-  if(step===0)showPrice()
-  else if(step===1)display()
+  if(step<=1)showPrice()
+  if(step===1){display();updateButtons()}
 }
 async function rows(source,path){
   const r=await fetch(source.api+'/rest/v1/'+path,{headers:{apikey:source.key},cache:'no-store',signal:AbortSignal.timeout(15000)})
