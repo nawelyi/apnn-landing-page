@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex,nofollow">
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src https://ucvppwnstnwagdbsfbzj.supabase.co"
+    >
+    <title>Apply Now · APNN</title>
+    <link rel="stylesheet" href="../request/style.css">
+    <link rel="stylesheet" href="apply.css">
+    <script type="module" src="apply.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="brand">
+        <img width="46" height="46" src="/assets/logo.webp" alt="APNN">Who’s Hiring
+      </header>
+      <div id="steps" aria-label="Application steps" hidden>
+        <span>1 · Profile</span><span>2 · Jobs</span><span>3 · Review</span>
+      </div>
+      <h1 id="role" tabindex="-1">Apply now</h1>
+      <p id="progress" role="status" tabindex="-1">Checking openings…</p>
+      <section id="overview" hidden>
+        <h2>How it works</h2>
+        <ol>
+          <li><b>One profile</b>Upload your résumé as a PDF or describe your experience and skills.</li>
+          <li><b>Choose jobs</b>Select an entire category or just the openings you want. Combine jobs from different categories.</li>
+          <li><b>Review &amp; send</b>See exactly who will receive your information. Each business sees only the jobs you chose with them.</li>
+        </ol>
+      </section>
+      <form hidden method="post" novalidate>
+        <section id="profile">
+          <h2>Contact details</h2>
+          <label>Full name<input autocomplete="name" name="name" maxlength="100" required></label>
+          <fieldset>
+            <label>Email<input
+                autocomplete="email"
+                type="email"
+                name="email"
+                maxlength="254"
+                required
+              ></label>
+            <label>Phone<input
+                autocomplete="tel"
+                type="tel"
+                name="phone"
+                maxlength="30"
+                required
+              ></label>
+          </fieldset>
+          <label>Availability<input
+              name="availability"
+              required
+              maxlength="240"
+              placeholder="Weekdays after 3 PM"
+            ></label>
+          <h2>Do you have a résumé?</h2>
+          <div class="options">
+            <label><input type="radio" name="mode" value="pdf" required>Yes, upload PDF</label>
+            <label><input type="radio" name="mode" value="manual" required>No, write it
+              here</label>
+          </div>
+          <div id="attachment" hidden>
+            <label>Résumé · PDF only, up to 3 MB<input
+                type="file"
+                name="resume"
+                accept=".pdf,application/pdf"
+              ></label>
+            <p class="note">Up to 12 pages. You can also describe your experience below.</p>
+          </div>
+          <div id="manual" hidden>
+            <label><span id="description">Experience and skills</span>
+              <textarea
+                name="experience"
+                maxlength="3000"
+                rows="4"
+                placeholder="Tell employers about your work, skills or interests."
+              ></textarea>
+            </label>
+            <p class="note">
+              First job? Share what you’re good at and what you'd like to learn. Leave out IDs and
+              banking information.
+            </p>
+          </div>
+        </section>
+        <section id="jobs" hidden>
+          <label>Find jobs<input
+              type="search"
+              id="search"
+              placeholder="Job title, employer or location"
+            ></label>
+          <div id="groups"></div>
+          <p class="note">
+            Only employers accepting APNN applications appear here. Jobs that require another
+            website need a separate application.
+          </p>
+        </section>
+        <section id="review" hidden>
+          <h2>Your information</h2>
+          <p id="details"></p>
+          <h2>Sending to</h2>
+          <div id="recipients"></div>
+          <label class="consent"><input type="checkbox" name="consent" value="yes" required>
+            <span>I authorize APNN to share my information and any résumé with the listed
+              employers by email and in their APNN dashboards for hiring. APNN keeps applications
+              for up to 90 days. Employers may retain their own copies.</span>
+          </label>
+        </section>
+        <footer>
+          <div id="count" role="status" hidden></div>
+          <p role="alert" id="error" tabindex="-1"></p>
+          <div class="controls">
+            <button type="button" id="back" hidden>Back</button>
+            <button type="submit">Choose jobs →</button>
+          </div>
+        </footer>
+      </form>
+    </main>
+  </body>
+</html>

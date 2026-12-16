@@ -66,7 +66,14 @@
               /></label>
             </fieldset>
             <label
-              >How to apply · public email or URL<input
+              >Application method
+              <select id="method">
+                <option value="external">Public email or application link</option>
+                <option value="hosted">Apply Now in APNN</option>
+              </select>
+            </label>
+            <p id="methodHint" hidden>No website needed. Applicants can choose multiple jobs, write about their experience or attach a résumé. Your confirmed owner account receives applications by email and in APNN. We’ll confirm your APNN business account before publishing.</p>
+            <label id="externalMethod">Public email or application link<input
                 id="apply"
                 maxlength="500"
             /></label>

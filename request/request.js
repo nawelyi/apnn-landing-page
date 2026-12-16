@@ -72,6 +72,13 @@ async function quote() {
   for (const id of ['category', 'location', 'apply']) el(id).required = jobs
   el('dates').required = !jobs
   if (jobs) {
+    el('method').onchange = () => {
+      const hosted = get('method') === 'hosted'
+      el('externalMethod').hidden = hosted
+      el('apply').required = !hosted
+      el('methodHint').hidden = !hosted
+    }
+    el('method').onchange()
     const [group] = await api(
       'directory_groups?select=id&visible=eq.true&name=eq.Hiring%20Directory',
     )
@@ -96,7 +103,8 @@ form.onsubmit = async (e) => {
     Object.assign(details, {
       category: get('category'),
       section: el('category').selectedOptions[0].textContent,
-      apply: get('apply'),
+      apply: get('method') === 'hosted' ? 'Apply Now in APNN' : get('apply'),
+      hosted: get('method') === 'hosted',
       location: get('location'),
       pay: get('pay'),
     })
