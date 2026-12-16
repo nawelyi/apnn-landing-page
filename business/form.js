@@ -204,7 +204,7 @@ function updateButtons(){
   const needsCard=!q.check && (live||sandbox) && step===2 && Boolean(q.today)
   const wallet=method()!=='card'
   $('next').hidden=step===3 || !!renewalSource || (step===2 && !canSubmit())
-  $('next').disabled=busy || locked || (needsCard && !card) || (step===2 && fee.blocked())
+  $('next').disabled=busy || locked || (needsCard && !card) || (step===2 && (fee.blocked() || (live && !ownerVerified)))
   for(const b of all('#staffFee button'))b.disabled=busy||locked||fee.pending||(b.id==='confirmFee'&&$('feeMessage').dataset.error==='true')
   $('prev').disabled=busy||fee.pending
   $('next').textContent=busy?'Processing…':['Continue →',q.today&&checkoutEnabled()?'Review & pay →':'Review listing →',
@@ -385,22 +385,27 @@ async function payWallet(wallet){
 const ownerMessages={
   email:'Use a valid business email separate from APNN staff. Select Back to change it. No payment was submitted.',
   limited:'Too many attempts. Try again later. No payment was submitted.',
-  unavailable:'The email check could not complete. Please try again. No payment was submitted.',
+  unavailable:'The email check could not complete. Select Back and try again. No payment was submitted.',
   ok:'Business email accepted. New owners will get their password link after APNN approval.'
 }
-let emailCheckId=0
+let emailCheckId=0,ownerVerified=false
 function resetEmailCheck(){
+  ownerVerified=false
   emailCheckId++
   $('emailCheck').hidden=true
   $('emailCheck').textContent=''
 }
 async function verifyOwner(){
+  ownerVerified=false
+  updateButtons()
   const id=++emailCheckId
   const box=$('emailCheck')
   box.hidden=false
   box.textContent='Checking the business email…'
   const state=await checkOwnerEmail(api,value('email')).catch(()=>'unavailable')
   if(id!==emailCheckId)return false
+  ownerVerified=state==='ok'
+  updateButtons()
   box.textContent=ownerMessages[state]
   if(state!=='ok' && busy)error(ownerMessages[state])
   return state==='ok'
