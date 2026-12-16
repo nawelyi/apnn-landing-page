@@ -55,3 +55,37 @@ footer .wrap{gap:20px;font-size:14px;padding:32px 0;color:#becad5}
   .intro .eyebrow{letter-spacing:1px;font-size:10px}
 }
 .pilot-notice{padding:10px 18px;background:#fff1dc;color:#723007;font-size:15px;font-weight:650;text-align:center}
+
+/* APNN public headings and emphasized UI. Keep input and body copy in their original case. */
+h1, h2, h3, h4, h5, h6, strong, b, summary, legend, label:not(.check),
+nav a, .plain, button, .btn, .preview a, .channels a, .mail, .pilot-notice {
+  text-transform: uppercase;
+}
+input, textarea, select, option, label small { text-transform: none; }
+h1, h2, h3, .btn { text-wrap: balance; }
+.btn { text-align: center; }
+.hero h1 { font-size: min(4.55vw, 63px); line-height: 1.06; }
+.sell h2 { max-width: 16ch; }
+.preview > div { min-width: 0; }
+.preview h3 { font-size: clamp(19px, 1.85vw, 28px); line-height: 1.12; }
+@media (max-width: 1050px) {
+  .nav a:not(.wordmark) { font-size: 13px; }
+  nav { gap: 12px; }
+}
+@media (max-width: 880px) {
+  .preview h3 { font-size: clamp(21px, 3.7vw, 30px); }
+}
+@media (max-width: 730px) {
+  .hero h1 { font-size: min(8.8vw, 62px); }
+  .intro .actions { display: grid; grid-template-columns: 1fr 1.12fr; }
+  .intro .btn { height: 100%; font-size: clamp(12px, 3vw, 14px); }
+}
+@media (max-width: 389px) {
+  .intro .actions { grid-template-columns: 1fr; }
+}
+/* Contain the decorative artwork and let the grid shrink on narrow screens. */
+.split > *, .tour > *, .intro .actions > * { min-width: 0; }
+@media (max-width: 730px) {
+  .hero .split { grid-template-columns: minmax(0, 1fr); }
+  .show { min-height: 0; }
+}

@@ -1,6 +1,6 @@
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
-import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=bundle-1'
+import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=term-1'
 import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-5'
 
 const $ = id=>document.getElementById(id)
@@ -49,9 +49,9 @@ function showPrice(){
   const box=$('cost'), q=plan()
   $('paymentOptions').hidden=!catalog || !services().includes('directory')
   const pct=catalog?.annual_discount_percent
-  $('billingHelp').textContent=(catalog?.weekend===0?'Weekend Specials included. ':'')+'Pay monthly and cancel anytime, or prepay for 12 months'+(pct?' and save '+pct+'% on service.':'.')
+  $('billingHelp').textContent=(catalog?.weekend===0?'Weekend Specials included. ':'')+'A 12-month agreement is required. Pay monthly or pay in full upfront'+(pct?' and save '+pct+'% on service.':'.')
   $('saving').textContent=pct?'Save '+pct+'% on 12 months of service when you pay in full by card or check. The onboarding fee stays the same.':'Pay monthly or prepay one year.'
-  $('planDetail').textContent=q.reason || (q.prepaid?(q.check?'Payment pending until APNN verifies your check. ':'')+dollars(q.today)+' including onboarding. No automatic renewal.':dollars(q.today)+' today including onboarding. Then '+dollars(q.monthly)+' monthly until canceled.')
+  $('planDetail').textContent=q.reason || (q.prepaid?(q.check?'Payment pending until APNN verifies your check. ':'')+dollars(q.today)+' including onboarding. No automatic renewal.':dollars(q.today)+' today including onboarding. Then '+dollars(q.monthly)+' a month for 11 more months. Total including onboarding: '+dollars(q.today+11*q.monthly)+'.')
   $('testCard').hidden=!sandbox || q.check
   const products=services()
   if(catalog && !local && !sandbox){
@@ -77,7 +77,7 @@ function schedule(q,start){
     const ends=new Date(Date.UTC(year+1,m-1,Math.min(d,new Date(Date.UTC(year+1,m,0)).getUTCDate())))
     return 'Service ends '+calendarDate(ends.toISOString().slice(0,10))+'. No automatic renewal.'
   }
-  return dollars(q.monthly)+' per month starting '+calendarDate(renewalDate(start))+' until canceled.'
+  return '11 more monthly payments of '+dollars(q.monthly)+' starting '+calendarDate(renewalDate(start))+'. No automatic renewal.'
 }
 function profile(){
   const p=Object.fromEntries(fields.map(k=>[k,value(k)]))
@@ -215,9 +215,10 @@ function review(){
   $('review').append(...breakdown(q),line(q.check?'Due by check':'Due today',dollars(q.today)))
   const scheduleBox=node('div','','payment-schedule')
   if(q.prepaid)scheduleBox.append(node('strong',q.check?'Pay in full by check':'Pay in full by card'),node('p',schedule(q,value('today'))))
-  else scheduleBox.append(node('strong','Month to month'),node('p',schedule(q,value('today'))),
+  else scheduleBox.append(node('strong','12-month agreement · monthly payments'),node('p',schedule(q,value('today'))),
     node('p','Today’s payment covers the first month. The onboarding fee is charged only once.'),
-    node('p','Cancel anytime in My Business → Billing. Cancellation does not automatically refund earlier payments.'))
+    line('Total for 12 months, including onboarding',dollars(q.today+11*q.monthly)))
+  scheduleBox.append(node('p','Leaving early? Email contact@ascensionparishnewsnow.net. APNN will remove your listing. Any unpaid balance for the year is due within 30 days of your request.'))
   $('review').append(scheduleBox)
   updateAuthorization()
   if((live||sandbox) && !q.check)openPayment(q)
@@ -230,7 +231,7 @@ function updateAuthorization(){
   $('cardTitle').textContent=wallet?'Card for monthly payments only':'Credit or debit card'
   $('authorization').textContent=q.prepaid?(q.check?'I will pay APNN by check for ':live?'I authorize a single Square payment of ':'I authorize a single Square test payment of ')+dollars(q.today)+' for 12 months. No automatic renewal.':'I authorize APNN to charge '+dollars(q.today)+' today'+
     (wallet?' using '+wallet:' and save this card with Square')+
-    (live?'. I agree to pay ':' for this test. I agree to pay ')+schedule(q,value('today'))+' I can cancel at any time.'
+    (live?'. I authorize ':' for this test. I authorize ')+schedule(q,value('today'))
   updateButtons()
 }
 function clearRenewal(){
@@ -312,7 +313,7 @@ function inquiry(){
 }
 function agreement(q){
   if(q.interest)return {}
-  return {version:catalog.version,legal_name:value('legal'),signature:value('signature'),
+  return {version:catalog.version,...(catalog.directory_term_months===12?{term_months:12}:{}),legal_name:value('legal'),signature:value('signature'),
     start_date:value('today'),accepted:$('accept').checked,billing:term(),salesperson:value('salesperson'),recurring:!q.prepaid && $('recurring').checked,amount_cents:q.today,monthly_cents:q.monthly,
     ...(method()!=='card'?{autopay_card_consent:$('autopay').checked}:{})}
 }
@@ -603,6 +604,7 @@ async function start(){
   }
   const directory=await loadDirectory(api,checkoutEnabled()||api===reader)
   if(!local && !sandbox && (!/^live-[\w-]+$/.test(directory.catalog?.version)||/\b(test|testing|sandbox|demo)\b/i.test(directory.catalog?.terms)))throw Error()
+  if(live && directory.catalog?.directory_term_months!==12)throw Error('Refresh to load the current agreement.')
   installDirectory(directory)
   let link=directoryLink(directory,params)
   // Links from the editorial app may be opened directly in the sandbox.

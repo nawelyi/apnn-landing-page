@@ -155,3 +155,17 @@ a:hover {
     font-size: 14px;
   }
 }
+
+/* Match the directory signup typography on all request and download pages. */
+.brand, nav a, small, h1, h2, h3, h4, h5, h6, strong, b, legend, label,
+summary, button, .links a {
+  text-transform: uppercase;
+}
+input, textarea, select, option {
+  text-transform: none;
+}
+h1 {
+  text-wrap: balance;
+  font-size: clamp(30px, 6vw, 52px);
+  overflow-wrap: anywhere;
+}

@@ -8,8 +8,8 @@
   style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
-<link rel="stylesheet" href="../site.css"><link rel="stylesheet" href="form.css?v=entry-1"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=bundle-1"></script></head>
+<link rel="stylesheet" href="../site.css?v=caps-1"><link rel="stylesheet" href="form.css?v=caps-1"><link rel="icon" href="../assets/logo.webp">
+<script type="module" src="./form.js?v=term-1"></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
@@ -45,7 +45,7 @@
 <div id="extra"></div>
 <fieldset id="paymentOptions" hidden><legend>Choose how to pay</legend>
 <p id="saving"></p>
-<label>Payment plan<select id="billing"><option value="monthly">Month to month. Cancel anytime.</option><option value="annual">12 months · pay once by card</option><option value="check">12 months · pay by check</option></select></label>
+<label>Payment plan<select id="billing"><option value="monthly">12 months · pay monthly</option><option value="annual">12 months · pay once by card</option><option value="check">12 months · pay by check</option></select></label>
 <p id="planDetail" role="status"></p></fieldset>
 </section>
 <section id="reviewStep" hidden>
@@ -58,7 +58,7 @@
 <label>Legal business name<input id="legal" required maxlength="180"></label>
 <div class="pair"><label>Agreement start date<input id="today" readonly></label>
 <label>Full name as your signature<input id="signature" required maxlength="160" autocomplete="name"></label></div>
-<label class="check"><input id="accept" type="checkbox" required>I am authorized to sign for this business and accept the services, pricing and agreement above.</label>
+<label class="check"><input id="accept" type="checkbox" required>I am authorized to sign for this business. I accept the 12-month agreement and the prices above. I understand that if I leave early, APNN will remove my listing and I will still owe the unpaid balance for the full year, due within 30 days of my withdrawal request.</label>
 <div id="cardbox" hidden tabindex="-1">
   <div class="pay-heading"><h3>Payment</h3><span id="provider">Square</span></div>
   <p id="paymentNote"></p>

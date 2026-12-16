@@ -5,7 +5,7 @@ export function quote(catalog, services, tier, existing) {
   if (services.every(s => s==='bid')) return {interest:true,reason:'Sponsorship inquiry only. No charge.'}
   if (!catalog) return {reason:'This page currently accepts inquiries only. Online payment is unavailable.'}
   if (['pilot-sandbox-1','lab-qa-1'].includes(catalog.version))
-    return {reason:'The previous agreement has expired. Refresh to load month-to-month pricing before checkout.'}
+    return {reason:'The previous agreement has expired. Refresh to load the current pricing before checkout.'}
   if (existing) return {reason:'APNN needs to verify your existing listing or setup fee before charging you again.'}
   if (has('directory') && has('hiring')) return {reason:'Choose Business Directory or Now Hiring for checkout. Ask APNN for a combined quote to verify the one-time fee and monthly rates.'}
   if (has('weekend') && !has('directory')) return {reason:'Weekend Specials requires a directory listing. Select Business Directory or contact APNN to verify an active listing.'}
@@ -17,7 +17,7 @@ export function quote(catalog, services, tier, existing) {
   const monthly = has('hiring') ? catalog.hiring_renewal : first
   if (![setup,first,monthly].every(v=>Number.isSafeInteger(v)&&v>=0) || !first || !monthly)
     return {reason:'Price unavailable. Ask APNN to check this plan.'}
-  return {setup, first, monthly, today:setup+first, renewals:null}
+  return {setup, first, monthly, today:setup+first, renewals:has('directory') && catalog.directory_term_months===12 ? 11 : null}
 }
 export const businessDate = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago'}).format(new Date())
 export const dollars = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100)

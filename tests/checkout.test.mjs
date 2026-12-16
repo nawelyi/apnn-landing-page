@@ -9,7 +9,7 @@ const catalog = {
   setup_directory:39900, directory:9900, premium_directory:29900, weekend:4900,
   setup_hiring:19900, hiring_first:9900, hiring_renewal:5999
 }
-test('One setup fee and the first month at checkout, followed by monthly renewal until cancellation',()=>{
+test('One setup fee and the first month at checkout, followed by legacy renewal for saved quotes',()=>{
   const basic=quote(catalog,['directory'],'standard',false)
   assert.deepEqual(basic,{setup:39900,first:9900,monthly:9900,today:49800,renewals:null})
   const premium=quote(catalog,['directory'],'premium',false)
@@ -17,7 +17,7 @@ test('One setup fee and the first month at checkout, followed by monthly renewal
   for (const version of ['pilot-sandbox-1','lab-qa-1']) {
     const old=quote({...catalog,version},['directory'],'standard',false)
     assert.equal(old.today,undefined)
-    assert.match(old.reason,/month-to-month/)
+    assert.match(old.reason,/current pricing/)
   }
   assert.deepEqual(quote({...catalog,version:'pilot-monthly-2'},['directory'],'standard',false),basic)
 })
@@ -31,14 +31,17 @@ test('An optional sponsorship inquiry does not change the plan',()=>{
 test('Hiring alone bills a different amount after the first month',()=>{
   assert.deepEqual(quote(catalog,['hiring'],'review',false),{setup:19900,first:9900,monthly:5999,today:29800,renewals:null})
 })
-test('new business forms disclose monthly billing, cancellation and no duplicate first month',()=>{
+test('directory requires an explicit full-year acknowledgment and eleven remaining charges',()=>{
   const [site,form,logic]=['index.html','business/index.html','business/form.js'].map(file=>
     readFileSync(new URL('../'+file,import.meta.url),'utf8'))
-  for (const page of [site,form])assert.match(page,/month to month\. cancel anytime/i)
-  assert.match(logic,/per month starting .*until canceled/)
+  for (const page of [site,form])assert.match(page,/12-month agreement/i)
+  assert.match(logic,/11 more monthly payments of/)
+  assert.match(form,/still owe the unpaid balance for the full year/)
+  assert.equal(quote({...catalog,directory_term_months:12},['directory'],'standard',false).renewals,11)
+  assert.equal(quote({...catalog,directory_term_months:12},['hiring'],'review',false).renewals,null)
   assert.match(logic,/first month\. The onboarding fee is charged only once/)
-  assert.match(logic,/My Business → Billing/)
-  assert.doesNotMatch(form+logic+site,/11 more months|annual agreement required|yearly commitment/i)
+  assert.match(logic,/term_months:12/)
+  assert.doesNotMatch(form+logic+site,/month.to.month|cancel (?:at )?any ?time|until cancel/i)
   assert.match(form,/12 months · pay once by card/)
   assert.match(form,/id="salesperson" required/)
   assert.match(logic,/No automatic renewal/)

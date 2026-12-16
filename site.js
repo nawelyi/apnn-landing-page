@@ -44,5 +44,5 @@ if (location.origin === 'https://ascensionparishnewsnow.net' &&
   document.querySelector('.sales .start img').remove()
   document.querySelector('.sales h3').textContent='Test a listing'
   document.querySelector('.sales p').textContent='Use fictional details and the test card provided at checkout. Your submission goes to the APNN review team.'
-  document.querySelector('.sales li:last-child').textContent='Review your monthly plan and submit a test payment. Cancel anytime.'
+  document.querySelector('.sales li:last-child').textContent='Review your agreement and submit a test payment.'
 }
