@@ -110,3 +110,25 @@ fieldset,.pair,.dish,.workspace>*{min-width:0}
   .wizard .buttons .btn { white-space: normal; }
   .wizard legend { font-size: 17px; }
 }
+
+.location-fields,.weekday,.fee-row{display:grid;gap:10px;align-items:end;grid-template-columns:1.6fr 1fr 1fr}
+.weekday{grid-template-columns:1.15fr 1fr 1fr;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.weekday label{font-size:12px;margin:0;min-width:0}
+.weekday select,.weekday input,.location-fields input,.location-fields select{min-width:0;width:100%;padding:9px 7px;font-size:16px;min-height:44px}
+#week p,#feeMessage{font-size:14px;line-height:1.45;color:var(--muted)}
+#copyHours,#resetFee{font-size:14px;padding:12px 0;color:var(--rust);text-align:left}
+#staffFee{background:#f5f8fb;border:1px solid #d6e1ec;padding:14px;border-radius:12px}
+#staffFee summary{font-size:13px;letter-spacing:.045em;color:#304961}
+.fee-row{grid-template-columns:minmax(0,1fr) auto}
+.fee-row .btn{padding:10px 14px;font-size:13px;min-height:46px}
+#feeMessage:not(:empty){margin:10px 0 0}
+#feeMessage[data-error="true"]{color:#9a3112}
+#watchListing .film figcaption{font-size:12px;padding:14px}
+@media(max-width:560px){
+ .location-fields,.weekday{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .weekday label:first-child,.location-fields label:first-child{grid-column:1/-1}
+ .location-fields label:not(:first-child){margin-top:0}
+ .fee-row{grid-template-columns:1fr}
+ #week{padding:12px}
+}
+.weekday select,.location-fields select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M2 2l5 5 5-5' fill='none' stroke='%232f4357' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 9px center;padding-right:26px;height:46px}

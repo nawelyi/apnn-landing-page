@@ -39,7 +39,7 @@ if (location.origin === 'https://ascensionparishnewsnow.net' &&
   for (const link of document.querySelectorAll('a[href="business/"]')) link.href='business/?pilot=sandbox'
   const notice=document.createElement('div')
   notice.className='pilot-notice'
-  notice.textContent='Listing demo · Square Sandbox · No real charges'
+  notice.textContent='Listing demo · Test payment · No real charges'
   document.querySelector('#home').before(notice)
   document.querySelector('.sales .start img').remove()
   document.querySelector('.sales h3').textContent='Test a listing'

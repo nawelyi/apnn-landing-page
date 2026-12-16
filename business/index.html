@@ -3,18 +3,18 @@
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self';
   script-src 'self' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
-  frame-src https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
+  frame-src https://www.youtube-nocookie.com https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
   connect-src 'self' https://*.supabase.co https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pci-connect.squareup.com https://pci-connect.squareupsandbox.com https://o160250.ingest.sentry.io https://pay.google.com https://google.com https://account.google.com https://www.google.com http://127.0.0.1:* http://localhost:*;
   style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
-<link rel="stylesheet" href="../site.css?v=caps-1"><link rel="stylesheet" href="form.css?v=caps-1"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=term-1"></script></head>
+<link rel="stylesheet" href="../site.css?v=film-1"><link rel="stylesheet" href="form.css?v=signup-2"><link rel="icon" href="../assets/logo.webp">
+<script type="module" src="./form.js?v=signup-2"></script><script src="/videos.js?v=1" defer></script></head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
 <div class="eyebrow">For local businesses</div><h1>List your <em>business.</em></h1>
-<p><a class="plain" href="/request/?type=jobs">Post a job</a> &nbsp; · &nbsp; <a class="plain" href="/request/?type=promotion">Promote an offer</a> &nbsp; · &nbsp; <a class="plain" href="/request/?type=services">Our Services</a></p>
+<p><a class="plain" href="/request/?type=jobs">Post a job</a> &nbsp; · &nbsp; <a class="plain" href="/request/?type=promotion">Promote an offer</a></p>
 <div class="steps"  aria-label="Registration progress"><span aria-current="step">1 · Category</span><span>2 · Listing</span><span id="reviewLabel">3 · Review</span><span hidden id="finishLabel">4 · Result</span></div>
 <p role="alert" id="error" tabindex="-1" hidden></p>
 <div class="workspace">
@@ -36,12 +36,22 @@
 <label>Business name<input id="name" required maxlength="180" autocomplete="organization"></label>
 <div class="pair"><div><label>Account email<input id="email" required type="email" maxlength="254" autocomplete="email" aria-describedby="emailHelp"></label><small id="emailHelp"></small></div>
 <label>Business phone<input id="phone" required type="tel" maxlength="80" autocomplete="tel"></label></div>
-<label>Address or service area<input id="address" required maxlength="500" autocomplete="street-address"></label>
-<label>Hours<input id="hours" required maxlength="1200"></label>
+<label id="verifyLabel">Verify e-mail address<input type="email" autocomplete="off" id="verifyEmail" required maxlength="254"></label>
+<label>Address<input id="address" required maxlength="300" autocomplete="street-address"></label>
+<div id="locationFields" class="location-fields">
+<label>City<input id="city" required maxlength="100" autocomplete="address-level2"></label>
+<label>State<select id="state" required autocomplete="address-level1"></select></label>
+<label>ZIP code<input id="zip" autocomplete="postal-code" required inputmode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxlength="10" title="Use a 5-digit ZIP code or ZIP+4"></label></div>
+<label id="legacyHours" hidden>Hours<input id="hours" maxlength="1200"></label>
+<fieldset id="week"><legend>Business hours</legend>
+<p>Set your local hours for each day. Closing earlier than opening means the next day.</p>
+<div id="weekRows"></div>
+<button type="button" class="quiet" id="copyHours">Copy Monday to Tuesday–Friday</button>
+</fieldset>
 <label>Description<textarea id="description" required rows="3" maxlength="6000"></textarea></label>
-<div class="pair"><label>Website <small>Optional</small><input type="url" id="website" maxlength="2048" pattern="https://.+" placeholder="https://"></label>
+<div class="pair"><label>Website or Facebook URL <small>Optional</small><input type="url" id="website" maxlength="2048" pattern="https://.+" placeholder="https://"></label>
 <label>Logo URL <small>Optional</small><input type="url" id="logo_url" maxlength="2048" pattern="https://.+" placeholder="https://"></label></div>
-<label><span id="orderLabel">Booking link</span> <small>Optional</small><input type="url" maxlength="2048" id="order_url" pattern="https://.+" placeholder="https://"></label>
+<label><span id="orderLabel">Make a Reservation URL</span> <small>Optional</small><input type="url" maxlength="2048" id="order_url" pattern="https://.+" placeholder="https://"></label>
 <div id="extra"></div>
 <fieldset id="paymentOptions" hidden><legend>Choose how to pay</legend>
 <p id="saving"></p>
@@ -50,19 +60,23 @@
 </section>
 <section id="reviewStep" hidden>
 <h2 id="reviewHeading">Review your listing</h2><div id="review"></div>
-<a id="jump" class="quiet" href="#cardbox" hidden>Go to Square card fields ↓</a>
+<a id="jump" class="quiet" href="#cardbox" hidden>Go to card details ↓</a>
 <p hidden id="emailCheck" role="status"></p>
 <div id="checkout" hidden>
-<label>Salesperson<select id="salesperson" required><option value="">Who helped you with this listing?</option><option>Nawel</option><option>Nikki</option></select></label>
+<details id="staffFee" hidden><summary>APNN staff · Onboarding fee</summary>
+<div id="feeUnlock" class="fee-row"><label>Staff password<input type="password" id="staffPassword" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="button" class="btn orange" id="applyFee">Apply</button></div>
+<div id="feeEdit" class="fee-row" hidden><label>One-time fee ($)<input id="fee" inputmode="decimal" autocomplete="off" maxlength="6"></label><button type="button" class="btn orange" id="confirmFee">Confirm fee</button></div>
+<p id="feeMessage" role="status"></p><button type="button" class="quiet" id="resetFee" hidden>Restore standard fee</button></details>
+<label>Salesperson<select id="salesperson" required><option>Chad</option><option>Sarah</option><option selected>Nikki</option></select></label>
 <details open><summary>APNN service agreement</summary><p id="terms" tabindex="0"></p></details>
 <label>Legal business name<input id="legal" required maxlength="180"></label>
 <div class="pair"><label>Agreement start date<input id="today" readonly></label>
 <label>Full name as your signature<input id="signature" required maxlength="160" autocomplete="name"></label></div>
 <label class="check"><input id="accept" type="checkbox" required>I am authorized to sign for this business. I accept the 12-month agreement and the prices above. I understand that if I leave early, APNN will remove my listing and I will still owe the unpaid balance for the full year, due within 30 days of my withdrawal request.</label>
 <div id="cardbox" hidden tabindex="-1">
-  <div class="pay-heading"><h3>Payment</h3><span id="provider">Square</span></div>
+  <div class="pay-heading"><h3>Payment</h3><span id="provider">Secure checkout</span></div>
   <p id="paymentNote"></p>
-  <div id="testCard" hidden><strong>Square test Visa</strong><span>4111 1111 1111 1111</span><small>Expires 12/30 · CVV 111 · ZIP 70737</small></div>
+  <div id="testCard" hidden><strong>Test Visa</strong><span>4111 1111 1111 1111</span><small>Expires 12/30 · CVV 111 · ZIP 70737</small></div>
   <fieldset id="methodChoice" hidden>
     <legend>How would you like to pay today?</legend>
     <label class="choice"><input type="radio" name="method" value="card" checked><span>Credit or debit card<small>One card for today and monthly payments.</small></span></label>
@@ -74,11 +88,11 @@
     <p id="cardStatus" role="status"></p>
     <div id="card" role="group" aria-labelledby="cardTitle"></div>
     <button type="button" class="quiet" id="retrySquare" hidden>Reload card form</button>
-    <div class="card-foot"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 10V7a6 6 0 0 1 12 0v3"/><rect x="3" y="10" width="18" height="12" rx="3"/><path d="M12 14v4"/></svg>Square handles your card details.</div>
+    <div class="card-foot"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 10V7a6 6 0 0 1 12 0v3"/><rect x="3" y="10" width="18" height="12" rx="3"/><path d="M12 14v4"/></svg>Your card details are processed securely.</div>
   </div>
 </div>
 <label class="check"><input id="recurring" type="checkbox" required><span id="authorization"></span></label>
-<label id="renewalConsent" class="check" hidden><input type="checkbox" id="autopay" required><span>I authorize Square to save the card above for monthly payments. Only my wallet will be charged today.</span></label>
+<label id="renewalConsent" class="check" hidden><input type="checkbox" id="autopay" required><span>I authorize APNN’s payment provider to save the card above for monthly payments. Only my wallet will be charged today.</span></label>
 <div id="walletConfirm" hidden>
   <p id="walletInstructions" tabindex="-1"></p>
   <div id="walletButtons"></div>
@@ -100,6 +114,7 @@
 <div class="buttons"><button id="prev" type="button" class="quiet" hidden>← Back</button><button type="submit" class="btn orange" id="next" disabled>Continue →</button></div>
 </form>
 <aside><section class="total" aria-live="polite"><h3>Plan summary</h3><div id="cost">Choose a business category to begin.</div></section>
+<div id="watchListing"><figure class="film"><a href="https://youtu.be/zSVdHS0kaX4" data-film="zSVdHS0kaX4" aria-label="Play How to list your business"><img src="/assets/listing-guide.jpg" width="960" height="540" alt="" loading="lazy"></a><figcaption><strong>How to list your business</strong><a target="_blank" rel="noopener" href="https://youtu.be/zSVdHS0kaX4">YouTube ↗</a></figcaption></figure></div>
 <section id="reader" hidden><div class="eyebrow">Reader preview</div><div class="listing" id="preview"></div></section></aside>
 </div></main>
 </body></html>
