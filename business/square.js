@@ -63,6 +63,8 @@ export async function postCheckout(config,body,send=fetch) {
   if(response.status===422)return {status:'ineligible'}
   if(!response.ok)throw Error('Unconfirmed order')
   const result=await response.json()
+  if(config.mode==='production' && result.id===body.request_id && result.status==='card_correction' &&
+      ['INVALID_EXPIRATION','CARD_DETAILS','CARD_DECLINED'].includes(result.reason))return result
   if(result.id!==body.request_id || !['paid','interest','manual_review','processing'].includes(result.status))
     throw Error('Unconfirmed order')
   if(config.mode==='production' && result.status==='paid' && result.total_cents!==body.agreement.amount_cents)throw Error('Amount mismatch')

@@ -210,3 +210,13 @@ test('production checkout distinguishes a confirmed invalid expiration from an u
   assert.equal((await postCheckout(live,{},failure(402))).status,'invalid_expiration')
   await assert.rejects(postCheckout(live,{},failure(502)),/Unconfirmed order/)
 })
+
+test('card correction requires a known reason and the same checkout reference',async()=>{
+  const cfg={...config,mode:'production'}, request={request_id:'first'}
+  for(const reason of ['INVALID_EXPIRATION','CARD_DETAILS','CARD_DECLINED']){
+    const result={id:'first',status:'card_correction',reason}
+    assert.deepEqual(await postCheckout(cfg,request,async()=>Response.json(result)),result)
+    await assert.rejects(postCheckout(cfg,request,async()=>Response.json({...result,id:'old'})))
+  }
+  await assert.rejects(postCheckout(cfg,request,async()=>Response.json({id:'first',status:'card_correction',reason:'unknown'})))
+})

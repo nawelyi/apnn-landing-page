@@ -3,7 +3,7 @@ import {feeControl} from './staff-fee.js'
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=term-1'
-import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-6'
+import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-7'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -423,7 +423,7 @@ async function checkout(){
     if(method()!=='card' && !wallets[method()])return error('That wallet is unavailable. Choose the card option.')
     const details=cardDetails(d.profile,d.email,q.today,method())
     const result=await card.tokenize(q.prepaid?{...details,intent:'CHARGE'}:details)
-    if(result.status!=='OK'||!result.token)return error('Check the card details and try again.')
+    if(result.status!=='OK'||!result.token)return error('Payment was not submitted. Check the card number, expiration date, security code and billing ZIP code, then try again.')
     token=result.token
     if(method()!=='card')return authorizeRenewal(token)
   } else if(q.today && local && !q.check) token='cnon:card-nonce-ok'
@@ -436,6 +436,22 @@ async function submitOrder(d,payment){
   locked=true
   try{
     const data=await postCheckout(api,body)
+    if(live && data.status==='card_correction'){
+      const advice={
+        INVALID_EXPIRATION:'Check the expiration month and year printed on your card.',
+        CARD_DETAILS:'Check your card number, expiration date, security code and billing ZIP code.',
+        CARD_DECLINED:'Use another card or contact your bank.'
+      }
+      locked=false
+      clearRenewal()
+      $('recurring').checked=false
+      const status=$('cardStatus')
+      status.textContent='No payment was completed. '+advice[data.reason]+
+        ' Review the '+dollars(plan().today)+' total, authorize the payment again and select Pay now.'
+      status.tabIndex=-1
+      status.focus()
+      return
+    }
     if(data.status==='limited'){
       locked=false
       clearRenewal()
