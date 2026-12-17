@@ -26,6 +26,9 @@ let approvedLabEmail='', restaurantFile
 const method=()=>sandbox ? document.querySelector('[name=method]:checked').value : 'card'
 const group = ()=>groups.find(g=>g.id===$('group').value)
 const category = ()=>categories.find(c=>c.id===$('category').value && c.group_id===group()?.id)
+const applianceCategoryId = '9ca94aeb-8e59-4833-bc25-2a9b086413ba'
+const shortProfile = ()=>category()?.id===applianceCategoryId
+const optionalApplianceFields = ['phone','address','description','logo_url','order_url']
 const rate = ()=>rates.find(r=>r.category_id===category()?.id)
 const restaurant = ()=>rate()?.restaurant ?? group()?.name.toLowerCase()==='restaurants'
 const term = ()=>catalog && services().includes('directory') ? $('billing').value : 'monthly'
@@ -121,7 +124,9 @@ function schedule(q,start){
 }
 function profile(){
   const p=Object.fromEntries(fields.map(k=>[k,value(k)]))
-  if(!$('week').hidden){
+  if(shortProfile()){
+    for(const key of [...optionalApplianceFields,'hours']) p[key]=''
+  }else if(!$('week').hidden){
     p.address=[p.address,value('city'),[value('state'),value('zip')].filter(Boolean).join(' ')].filter(Boolean).join(', ')
     p.hours=hours()
   }
@@ -163,6 +168,11 @@ function selectGroup(){
 }
 function selectCategory(){
   $('categoryName').textContent=category()?group().name+' / '+category().name:''
+  const compact=shortProfile()
+  const imported=local||sandbox
+  for(const key of optionalApplianceFields) $(key).closest('label').hidden=compact
+  $('week').hidden=$('locationFields').hidden=$('verifyLabel').hidden=compact||imported
+  $('legacyHours').hidden=compact||!imported
   $('orderLabel').textContent='Make a Reservation URL'
   showPrice()
   display()
