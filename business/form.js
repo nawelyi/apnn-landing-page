@@ -3,7 +3,7 @@ import {feeControl} from './staff-fee.js'
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=term-1'
-import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-5'
+import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-6'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -458,6 +458,7 @@ async function submitOrder(d,payment){
         interest:['Inquiry received','Sponsorship requires a separate agreement. No charge.'],
         manual_review:[check?'Pending check verification':'APNN review required',check?'No card was charged. Contact APNN to arrange check verification.':'Contact APNN with this reference before trying again.'],
         processing:['Payment being checked','Do not pay again. Contact APNN with the reference below.'],
+        invalid_expiration:['Check the card expiration date','This payment failed. No charge was completed. Start a new order with the expiration date printed on the card or use another card. If APNN adjusted your onboarding fee, ask your salesperson to apply it again before paying.'],
         declined:['Payment declined','Your card was declined. Contact APNN with this reference before starting another order.']
       }
       const [title,message]=messages[data.status]

@@ -54,7 +54,10 @@ export async function postCheckout(config,body,send=fetch) {
     method:'POST',headers,body:JSON.stringify(body),redirect:'error',
     cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(60000)
   })
-  if(config.mode==='production' && response.status===402)return {status:'declined'}
+  if(config.mode==='production' && response.status===402){
+    const failure=await response.json().catch(()=>null)
+    return {status:failure?.reason==='INVALID_EXPIRATION'?'invalid_expiration':'declined'}
+  }
   if(response.status===429)return {status:'limited'}
   if(response.status===403)return {status:'forbidden'}
   if(response.status===422)return {status:'ineligible'}

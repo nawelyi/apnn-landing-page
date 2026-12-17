@@ -203,3 +203,10 @@ test('owner check allows direct guest checkout, transmits no other form fields a
   }
   await assert.rejects(checkOwnerEmail(cfg,address,async()=>Response.json({})))
 })
+
+test('production checkout distinguishes a confirmed invalid expiration from an uncertain outcome', async () => {
+  const live={...config,mode:'production'}
+  const failure=status=>async()=>Response.json({reason:'INVALID_EXPIRATION'},{status})
+  assert.equal((await postCheckout(live,{},failure(402))).status,'invalid_expiration')
+  await assert.rejects(postCheckout(live,{},failure(502)),/Unconfirmed order/)
+})
