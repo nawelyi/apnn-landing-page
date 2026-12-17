@@ -119,6 +119,7 @@ test('the first renewal starts next calendar month, including short months',()=>
 test('one card is charged and stored only once, wallet renewal cards are stored only',()=>{
   const info={phone:'(225) 555-0116',name:'Fictional'}
   const email='qa@example.test'
+  assert.deepEqual(cardDetails({name:'Fictional'},email,49800,'card').billingContact,{email,countryCode:'US'})
   const details=method=>cardDetails(info,email,49800,method)
   assert.deepEqual(details('card'),{
     intent:'CHARGE_AND_STORE',amount:'498.00',currencyCode:'USD',

@@ -9,7 +9,7 @@
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css?v=film-1"><link rel="stylesheet" href="form.css?v=signup-3"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=signup-7"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
+<script type="module" src="./form.js?v=signup-8"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
 </head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a id="headerHelp" class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
@@ -35,24 +35,8 @@
 <section id="profileStep" hidden>
 <h2>Your listing</h2><p id="categoryName"></p><p>Check the reader preview as you go. Your account email stays private.</p>
 <label>Business name<input id="name" required maxlength="180" autocomplete="organization"></label>
-<div class="pair"><div><label>Account email<input id="email" required type="email" maxlength="254" autocomplete="email" aria-describedby="emailHelp"></label><small id="emailHelp"></small></div>
-<label>Business phone<input id="phone" required type="tel" maxlength="80" autocomplete="tel"></label></div>
-<label id="verifyLabel">Verify e-mail address<input type="email" autocomplete="off" id="verifyEmail" required maxlength="254"></label>
-<label>Address<input id="address" required maxlength="300" autocomplete="street-address"></label>
-<div id="locationFields" class="location-fields">
-<label>City<input id="city" required maxlength="100" autocomplete="address-level2"></label>
-<label>State<select id="state" required autocomplete="address-level1"></select></label>
-<label>ZIP code<input id="zip" autocomplete="postal-code" required inputmode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" maxlength="10" title="Use a 5-digit ZIP code or ZIP+4"></label></div>
-<label id="legacyHours" hidden>Hours<input id="hours" maxlength="1200"></label>
-<fieldset id="week"><legend>Business hours</legend>
-<p>Set your local hours for each day. Closing earlier than opening means the next day.</p>
-<div id="weekRows"></div>
-<button type="button" class="quiet" id="copyHours">Copy Monday to Tuesday–Friday</button>
-</fieldset>
-<label>Description<textarea id="description" required rows="3" maxlength="6000"></textarea></label>
-<div class="pair"><label>Website or Facebook URL <small>Optional</small><input type="url" id="website" maxlength="2048" pattern="https://.+" placeholder="https://"></label>
-<label>Logo URL <small>Optional</small><input type="url" id="logo_url" maxlength="2048" pattern="https://.+" placeholder="https://"></label></div>
-<label><span id="orderLabel">Make a Reservation URL</span> <small>Optional</small><input type="url" maxlength="2048" id="order_url" pattern="https://.+" placeholder="https://"></label>
+<label>Account email<input id="email" required type="email" maxlength="254" autocomplete="email" aria-describedby="emailHelp"></label><small id="emailHelp"></small>
+<label>Website or Facebook URL <small>Optional</small><input type="url" id="website" maxlength="2048" pattern="https://.+" placeholder="https://"></label>
 <div id="extra"></div>
 <fieldset id="paymentOptions" hidden><legend>Choose how to pay</legend>
 <p id="saving"></p>

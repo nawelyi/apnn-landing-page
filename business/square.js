@@ -164,7 +164,7 @@ export async function attachWallet(method, payments, config, today, container) {
 
 export const walletNames = {apple_pay:'Apple Pay',google_pay:'Google Pay'}
 export function cardDetails(profile,email,amount,method) {
-  const phone = profile.phone.replace(/[^0-9]/g,'')
+  const phone = (profile.phone || '').replace(/[^0-9]/g,'')
   const verification = {
     billingContact:{email,countryCode:'US',...(phone.length>=10 && phone.length<=15 ? {phone} : {})},
     customerInitiated:true, sellerKeyedIn:false

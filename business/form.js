@@ -1,14 +1,13 @@
 import {paymentHelpDraft} from './payment-help.js'
-import {weeklyHours} from './schedule.js'
 import {feeControl} from './staff-fee.js'
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=term-1'
-import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-7'
+import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-8'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
-const fields = ['name','address','phone','hours','description','website','logo_url','order_url']
+const fields = ['name','website']
 const labels = {directory:'Business Directory', hiring:'Now Hiring', weekend:'Weekend Specials', bid:'Top Spot inquiry'}
 const stages = ['categoryStep','profileStep','reviewStep','finish']
 const local = location.origin==='http://127.0.0.1:55174'
@@ -26,13 +25,9 @@ let approvedLabEmail='', restaurantFile
 const method=()=>sandbox ? document.querySelector('[name=method]:checked').value : 'card'
 const group = ()=>groups.find(g=>g.id===$('group').value)
 const category = ()=>categories.find(c=>c.id===$('category').value && c.group_id===group()?.id)
-const applianceCategoryId = '9ca94aeb-8e59-4833-bc25-2a9b086413ba'
-const shortProfile = ()=>category()?.id===applianceCategoryId
-const optionalApplianceFields = ['phone','address','description','logo_url','order_url']
 const rate = ()=>rates.find(r=>r.category_id===category()?.id)
 const restaurant = ()=>rate()?.restaurant ?? group()?.name.toLowerCase()==='restaurants'
 const term = ()=>catalog && services().includes('directory') ? $('billing').value : 'monthly'
-const hours=weeklyHours($,display)
 const fee=feeControl($,()=>({api,email:value('email'),shop:value('name'),category:category()?.id,version:catalog.version,
   max:catalog.setup_directory,busy:busy||locked,live:live&&step===2,total:plan().today}),restart=>{
     if(step!==2||busy||locked)return
@@ -124,12 +119,6 @@ function schedule(q,start){
 }
 function profile(){
   const p=Object.fromEntries(fields.map(k=>[k,value(k)]))
-  if(shortProfile()){
-    for(const key of [...optionalApplianceFields,'hours']) p[key]=''
-  }else if(!$('week').hidden){
-    p.address=[p.address,value('city'),[value('state'),value('zip')].filter(Boolean).join(' ')].filter(Boolean).join(', ')
-    p.hours=hours()
-  }
   p.fields=Object.fromEntries(all('#extra input').map(x=>[x.dataset.field,x.value.trim()]))
   if(restaurant()) p.menu=[]
   return p
@@ -137,19 +126,9 @@ function profile(){
 function display(){
   const box=$('preview'), p=profile()
   box.replaceChildren(node('div',category()?.name||'Your category','category'),node('h3',p.name||'Your business'))
-  if(p.logo_url && $('logo_url').validity.valid && step>=2){
-    const logo=new Image()
-    logo.alt='Business logo'
-    logo.referrerPolicy='no-referrer'
-    logo.onerror=()=>logo.replaceWith(node('p','Logo unavailable. Check the image link.'))
-    logo.src=p.logo_url
-    box.prepend(logo)
-  }
-  for (const v of [p.description,p.address,p.phone,p.hours]) if(v) box.append(node('p',v))
   for (const [k,v] of Object.entries(p.fields)) if(v) box.append(node('p',k+' · '+v))
-  for (const [k,t] of [['website','Website or Facebook'],['order_url',$('orderLabel').textContent]]) {
-    if(p[k] && $(k).validity.valid) box.append(Object.assign(node('a',t+' ↗'),{href:p[k],target:'_blank',rel:'noopener noreferrer'}))
-  }
+  if(p.website && $('website').validity.valid)
+    box.append(Object.assign(node('a','Website or Facebook ↗'),{href:p.website,target:'_blank',rel:'noopener noreferrer'}))
   $('reader').hidden=step===0
 }
 function selectGroup(){
@@ -168,12 +147,6 @@ function selectGroup(){
 }
 function selectCategory(){
   $('categoryName').textContent=category()?group().name+' / '+category().name:''
-  const compact=shortProfile()
-  const imported=local||sandbox
-  for(const key of optionalApplianceFields) $(key).closest('label').hidden=compact
-  $('week').hidden=$('locationFields').hidden=$('verifyLabel').hidden=compact||imported
-  $('legacyHours').hidden=compact||!imported
-  $('orderLabel').textContent='Make a Reservation URL'
   showPrice()
   display()
 }
@@ -366,8 +339,8 @@ function inquiry(){
   const d=draft()
   const p=d.profile
   const summary=['Hello APNN,','I would like to discuss a listing for '+p.name+'.',d.group+' / '+d.category,
-    d.services.map(x=>labels[x]).join(', '),d.listed?'Please verify my previous setup fee or listing.':'New inquiry',d.email,p.phone]
-  const body=[...summary,p.address,p.hours,p.description,p.website,p.logo_url,p.order_url,
+    d.services.map(x=>labels[x]).join(', '),d.listed?'Please verify my previous setup fee or listing.':'New inquiry',d.email]
+  const body=[...summary,p.website,
     ...Object.entries(p.fields).map(([k,v])=>k+' · '+v),
     ...(p.menu||[]).map(i=>[i.name,dollars(i.price_cents),i.available?'Available':'Sold out',i.description].join(' · '))].filter(Boolean)
   const subject='mailto:contact@ascensionparishnewsnow.net?subject=APNN%20business%20inquiry&body='
@@ -578,9 +551,7 @@ function setBusy(state){
 function validate(){
   for(const x of $(stages[step]).querySelectorAll('input,textarea,select')){
     if(x.closest('[hidden]'))continue
-    if(x.id==='verifyEmail' && value('email').toLowerCase()!==value('verifyEmail').toLowerCase())x.setCustomValidity('The email addresses must match.')
-    else if(x.type==='time' && x===x.closest('.weekday').querySelector('input') && x.value && x.value===x.closest('.weekday').querySelectorAll('input')[1].value)x.setCustomValidity('Select different times or choose 24 hours.')
-    else if(x.required && x.type!=='checkbox' && !x.value.trim())x.setCustomValidity('Please fill in this field.')
+    if(x.required && x.type!=='checkbox' && !x.value.trim())x.setCustomValidity('Please fill in this field.')
     else if(x.id==='email' && lab && !labRecipientAllowed(x.value.trim(),approvedLabEmail))x.setCustomValidity($('emailHelp').textContent)
     else if(x.dataset.key==='price' && cents(x.value)===null)x.setCustomValidity('Use a price up to $100,000 with up to two decimals.')
     else if(x.maxLength>0 && x.value.length>x.maxLength)x.setCustomValidity('Use up to '+x.maxLength+' characters.')
@@ -639,10 +610,6 @@ async function loadDirectory(source,withPricing){
   return {groups,categories,catalog:billing[0],rates:tiers}
 }
 function configureMode(){
-  const imported=local||sandbox
-  $('week').hidden=$('locationFields').hidden=$('verifyLabel').hidden=imported
-  $('legacyHours').hidden=!imported
-  $('hours').required=imported
   if(live){
     $('test').hidden=true
     $('emailHelp').textContent='Use a business email you can access. After approval, new owners receive a link to set their password.'
