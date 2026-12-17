@@ -1,0 +1,6 @@
+/* Presentation only. Typed values retain their original case. */
+body, body :where(main, header, aside, section, form, fieldset, legend, label, h1, h2, h3, h4, p, a, span, div, summary, small, strong, b, li, dt, dd, output, button, select, option, th, td) {
+  text-transform: uppercase !important;
+}
+body input, body textarea { text-transform: none !important; }
+body input::placeholder, body textarea::placeholder { text-transform: uppercase; }
