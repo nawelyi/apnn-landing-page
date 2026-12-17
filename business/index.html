@@ -8,10 +8,10 @@
   style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
-<link rel="stylesheet" href="../site.css?v=film-1"><link rel="stylesheet" href="form.css?v=signup-2"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=signup-5"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
+<link rel="stylesheet" href="../site.css?v=film-1"><link rel="stylesheet" href="form.css?v=signup-3"><link rel="icon" href="../assets/logo.webp">
+<script type="module" src="./form.js?v=signup-6"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
 </head>
-<body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
+<body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a id="headerHelp" class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
 <div id="test" role="status" hidden></div>
 <div class="eyebrow">For local businesses</div><h1>List your <em>business.</em></h1>
@@ -112,6 +112,14 @@
 <section id="finish" hidden><h2 id="result"></h2><p id="message"></p><p id="ref"></p>
 <a hidden class="btn orange" id="labReview" rel="noopener noreferrer" target="_blank">Review in test WCM <span aria-hidden="true">↗</span></a>
 <a class="return" href="../">Back to APNN</a></section>
+<div id="paymentHelp" hidden>
+  <a id="paymentHelpLink" class="btn" href="mailto:contact@ascensionparishnewsnow.net">Get payment help by email ↗</a>
+  <details id="helpFallback" hidden><summary>Email app didn’t open?</summary>
+    <p>Copy the details below and send them to contact@ascensionparishnewsnow.net.</p>
+    <label>Message for APNN<textarea id="helpDraft" readonly rows="7"></textarea></label>
+    <button type="button" class="quiet" id="copyHelp">Copy message</button><span id="copyHelpStatus" role="status"></span>
+  </details>
+</div>
 <div class="buttons"><button id="prev" type="button" class="quiet" hidden>← Back</button><button type="submit" class="btn orange" id="next" disabled>Continue →</button></div>
 </form>
 <aside><section class="total" aria-live="polite"><h3>Plan summary</h3><div id="cost">Choose a business category to begin.</div></section>

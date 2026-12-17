@@ -1,3 +1,4 @@
+import {paymentHelpDraft} from './payment-help.js'
 import {weeklyHours} from './schedule.js'
 import {feeControl} from './staff-fee.js'
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
@@ -46,6 +47,34 @@ function breakdown(q){
 const canSubmit = ()=>checkoutEnabled() && Boolean(plan().today || plan().interest)
 const node = (type,text='',cls='')=>Object.assign(document.createElement(type),{textContent:text,className:cls})
 const value = key=>$(key).value.trim()
+let supportAttempt
+let supportStatus='Checkout open; payment not submitted.'
+function paymentHelpStatus(status){
+  supportStatus=status
+  for(const link of [$('headerHelp'),$('paymentHelpLink')])link.href='mailto:contact@ascensionparishnewsnow.net'
+  $('helpFallback').hidden=true
+  $('helpFallback').open=false
+  $('helpDraft').value=''
+  $('copyHelpStatus').textContent=''
+}
+function prepareHelpEmail(event){
+  if($('paymentHelp').hidden)return
+  const context=supportAttempt??{business:value('name'),email:value('email'),amount:dollars(plan().today)}
+  const draft=paymentHelpDraft({...context,status:supportStatus},new Date())
+  event.currentTarget.href=draft.href
+  $('helpDraft').value=draft.body
+  $('helpFallback').hidden=false
+}
+$('paymentHelpLink').onclick=$('headerHelp').onclick=prepareHelpEmail
+$('copyHelp').onclick=async()=>{
+  try{
+    await navigator.clipboard.writeText($('helpDraft').value)
+    $('copyHelpStatus').textContent='Message copied.'
+  }catch{
+    $('helpDraft').select()
+    $('copyHelpStatus').textContent='Select Copy to copy the message.'
+  }
+}
 function error(text){
   $('error').textContent=text
   $('error').hidden=!text
@@ -182,7 +211,11 @@ async function upload(sample=false,reviewNow=false){
 }
 function show(n){
   if(step===2 && n!==2)closePayment()
-  if(n<2)fee.clear()
+  if(n<2){
+    fee.clear()
+    supportAttempt=undefined
+    paymentHelpStatus('Checkout open; payment not submitted.')
+  }
   if(n===3)$('staffPassword').value=''
   $('watchListing').hidden=n!==0
   error('')
@@ -190,7 +223,11 @@ function show(n){
   stages.forEach((id,i)=>$(id).hidden=i!==n)
   all('.steps span').forEach((el,i)=>i===n?el.setAttribute('aria-current','step'):el.removeAttribute('aria-current'))
   $('prev').hidden=n===0||n===3
-  if(n===2)review()
+  if(n===2){
+    $('cardbox').after($('paymentHelp'))
+    review()
+  }
+  if(n===3)$('ref').after($('paymentHelp'))
   updateButtons()
   showPrice()
   display()
@@ -206,6 +243,7 @@ function updateButtons(){
   $('next').hidden=step===3 || !!renewalSource || (step===2 && !canSubmit())
   $('next').disabled=busy || locked || (needsCard && !card) || (step===2 && (fee.blocked() || (live && !ownerVerified)))
   for(const b of all('#staffFee button'))b.disabled=busy||locked||fee.pending||(b.id==='confirmFee'&&$('feeMessage').dataset.error==='true')
+  $('paymentHelp').hidden=!(live && q.today && !q.check && (step===2 || step===3))
   $('prev').disabled=busy||fee.pending
   $('next').textContent=busy?'Processing…':['Continue →',q.today&&checkoutEnabled()?'Review & pay →':'Review listing →',
     q.interest?(live?'Submit inquiry':'Submit test inquiry'):
@@ -413,6 +451,8 @@ async function verifyOwner(){
 async function checkout(){
   const q=plan(), d=draft()
   if(!canSubmit())return
+  supportAttempt=undefined
+  paymentHelpStatus('Checking the listing and payment details; payment not submitted.')
   if(lab&&!labRecipientAllowed(d.email,approvedLabEmail))return error($('emailHelp').textContent)
   if(local&&!/@example\.(test|org|com)$/i.test(d.email))return error('Use an example.test address for this local test.')
   if((live||hostedDemo) && !await verifyOwner())return
@@ -423,7 +463,10 @@ async function checkout(){
     if(method()!=='card' && !wallets[method()])return error('That wallet is unavailable. Choose the card option.')
     const details=cardDetails(d.profile,d.email,q.today,method())
     const result=await card.tokenize(q.prepaid?{...details,intent:'CHARGE'}:details)
-    if(result.status!=='OK'||!result.token)return error('Payment was not submitted. Check the card number, expiration date, security code and billing ZIP code, then try again.')
+    if(result.status!=='OK'||!result.token){
+      paymentHelpStatus('Card details could not be verified before submission.')
+      return error('Payment was not submitted. Check the card number, expiration date, security code and billing ZIP code, then try again.')
+    }
     token=result.token
     if(method()!=='card')return authorizeRenewal(token)
   } else if(q.today && local && !q.check) token='cnon:card-nonce-ok'
@@ -433,9 +476,12 @@ async function submitOrder(d,payment){
   const id=crypto.randomUUID()
   const body={request_id:id,category_id:category().id,email:d.email,services:d.services,
     profile:d.profile,...payment}
+  supportAttempt={id,attemptedAt:new Date(),business:d.profile.name,email:d.email,amount:dollars(plan().today)}
+  paymentHelpStatus('Payment submitted; awaiting confirmation.')
   locked=true
   try{
     const data=await postCheckout(api,body)
+    paymentHelpStatus(data.status==='card_correction'?'Confirmed card decline · '+data.reason:data.status)
     if(live && data.status==='card_correction'){
       const advice={
         INVALID_EXPIRATION:'Check the expiration month and year printed on your card.',
@@ -504,6 +550,7 @@ async function submitOrder(d,payment){
     }
     }
   }catch{
+    paymentHelpStatus('Result unconfirmed. Check the reference before retrying.')
     $('result').textContent='We could not confirm the result'
     $('message').textContent='Do not submit again. Ask APNN to check this reference before retrying.'
   }
