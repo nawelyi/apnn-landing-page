@@ -9,7 +9,7 @@
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
 <link rel="stylesheet" href="../site.css?v=film-1"><link rel="stylesheet" href="form.css?v=signup-3"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=signup-8"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
+<script type="module" src="./form.js?v=signup-9"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
 </head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a id="headerHelp" class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
@@ -48,10 +48,10 @@
 <a id="jump" class="quiet" href="#cardbox" hidden>Go to card details ↓</a>
 <p hidden id="emailCheck" role="status"></p>
 <div id="checkout" hidden>
-<details id="staffFee" hidden><summary>APNN staff · Onboarding fee</summary>
+<details id="staffFee" hidden><summary>APNN staff · Adjust pricing</summary>
 <div id="feeUnlock" class="fee-row"><label>Staff password<input type="password" id="staffPassword" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="button" class="btn orange" id="applyFee">Apply</button></div>
-<div id="feeEdit" class="fee-row" hidden><label>One-time fee ($)<input id="fee" inputmode="decimal" autocomplete="off" maxlength="6"></label><button type="button" class="btn orange" id="confirmFee">Confirm fee</button></div>
-<p id="feeMessage" role="status"></p><button type="button" class="quiet" id="resetFee" hidden>Restore standard fee</button></details>
+<div id="feeEdit" class="fee-row" hidden><label>One-time fee ($)<input id="fee" inputmode="decimal" autocomplete="off" maxlength="6"></label><label id="monthlyPriceLabel" hidden>Monthly price ($)<input id="monthlyPrice" inputmode="decimal" autocomplete="off" maxlength="9"></label><button type="button" class="btn orange" id="confirmFee">Confirm prices</button></div>
+<p id="feeMessage" role="status"></p><button type="button" class="quiet" id="resetFee" hidden>Restore standard prices</button></details>
 <label>Salesperson<select id="salesperson" required><option>Chad</option><option>Sarah</option><option selected>Nikki</option></select></label>
 <details open><summary>APNN service agreement</summary><p id="terms" tabindex="0"></p></details>
 <label>Legal business name<input id="legal" required maxlength="180"></label>
