@@ -42,11 +42,12 @@ export function feeControl($,context,redraw){
   }
   const readMonthly=()=>cents($('monthlyPrice').value.trim())
   async function apply(){
-    const {email,shop,category,version,max,baseRate,monthlyPlan,busy,live}=context()
+    const {email,shop,category,version,max,baseRate,billing,busy,live}=context()
+    const canSetRate=billing==='monthly'||billing==='annual'
     if(!live || pending || busy || approval)return
     const num=read()
-    const rate=monthlyPlan?readMonthly():null
-    if(edit && (num===null || (monthlyPlan && !rate)))return
+    const rate=canSetRate?readMonthly():null
+    if(edit && (num===null || (canSetRate && !rate)))return
     if(!edit && !$('staffPassword').value)return message('Enter your staff password.',true)
     pending=true
     $('fee').readOnly=$('monthlyPrice').readOnly=true
@@ -59,20 +60,24 @@ export function feeControl($,context,redraw){
         $('feeUnlock').hidden=true
         $('feeEdit').hidden=$('resetFee').hidden=false
         $('fee').value=(max/100).toFixed(2)
-        $('monthlyPriceLabel').hidden=!monthlyPlan
-        $('monthlyPrice').value=monthlyPlan?(baseRate/100).toFixed(2):''
+        $('monthlyPriceLabel').hidden=!canSetRate
+        $('monthlyPrice').value=canSetRate?(baseRate/100).toFixed(2):''
         $('fee').select()
-        message('Adjust the prices for this business, then confirm before the customer signs.')
+        message(billing==='annual'
+          ? 'Set the monthly rate for 12 prepaid months. Annual savings apply to service only. One card payment, no renewals.'
+          : 'Adjust the prices for this business, then confirm before the customer signs.')
       }else{
-        const override=monthlyPlan && rate!==baseRate
+        const override=canSetRate && rate!==baseRate
         const fixed=await request({action:'confirm',token:edit.id,amount:num,...(override?{monthly:rate}:{})})
         if(fixed.amount!==num || (override && fixed.monthly!==rate))throw Error()
         approval=fixed
         edit=undefined
         amount=num
-        monthly=monthlyPlan?rate:undefined
+        monthly=canSetRate?rate:undefined
         $('feeEdit').hidden=true
-        message('Approved for this business: '+dollars(num)+' onboarding'+(monthlyPlan?', '+dollars(rate)+' per month':'')+'. Review and sign within 30 minutes.')
+        const service=billing==='annual'?', 12 months at '+dollars(rate)+' each. One payment of '+dollars(context().total)+' after savings, including onboarding'
+          : canSetRate?', '+dollars(rate)+' per month':''
+        message('Approved for this business: '+dollars(num)+' onboarding'+service+'. Review and sign within 30 minutes.')
       }
     }catch(e){message(e.message?.startsWith('Staff ')||e.message?.startsWith('Too many')?e.message:'Could not verify this fee. Restore the standard prices or try again.',true)}
     finally{
@@ -83,12 +88,13 @@ export function feeControl($,context,redraw){
   }
   $('applyFee').onclick=$('confirmFee').onclick=apply
   $('fee').oninput=$('monthlyPrice').oninput=()=>{
-    const next=read(), {monthlyPlan,max}=context(), rate=readMonthly()
-    const invalid=next===null || (monthlyPlan && !rate)
+    const next=read(), {billing,max}=context(), rate=readMonthly()
+    const canSetRate=billing==='monthly'||billing==='annual'
+    const invalid=next===null || (canSetRate && !rate)
     $('confirmFee').disabled=invalid
     if(!invalid){
       amount=next
-      monthly=monthlyPlan?rate:undefined
+      monthly=canSetRate?rate:undefined
     }
     message(next===null?'Enter an onboarding fee from $1.00 to '+dollars(max)+'.':
       invalid?'Enter a positive monthly price in dollars and cents.':

@@ -1,5 +1,5 @@
 import {paymentHelpDraft} from './payment-help.js'
-import {feeControl} from './staff-fee.js?v=prices-1'
+import {feeControl} from './staff-fee.js?v=prices-2'
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=term-1'
@@ -29,7 +29,7 @@ const rate = ()=>rates.find(r=>r.category_id===category()?.id)
 const restaurant = ()=>rate()?.restaurant ?? group()?.name.toLowerCase()==='restaurants'
 const term = ()=>catalog && services().includes('directory') ? $('billing').value : 'monthly'
 const fee=feeControl($,()=>({api,email:value('email'),shop:value('name'),category:category()?.id,version:catalog.version,
-  max:catalog.setup_directory,baseRate:baseRate(),monthlyPlan:term()==='monthly',busy:busy||locked,live:live&&step===2,total:plan().today}),restart=>{
+  max:catalog.setup_directory,baseRate:baseRate(),billing:term(),busy:busy||locked,live:live&&step===2,total:plan().today}),restart=>{
     if(step!==2||busy||locked)return
     if(restart){closePayment();review()}
     else if(fee.editing())review(true)
@@ -40,7 +40,7 @@ const baseRate = ()=>rate()?.tier==='premium'?catalog.premium_directory:catalog.
 const plan = ()=>directoryPlan(fee.amount===undefined?catalog:{...catalog,setup_directory:fee.amount,
   [rate()?.tier==='premium'?'premium_directory':'directory']:fee.monthly??baseRate()},rate()?.tier ?? (group()?.name.toLowerCase()==='restaurants'?'standard':'review'),term())
 function breakdown(q){
-  const rows=[line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months':'First month',dollars(q.gross??q.first))]
+  const rows=[line('One-time onboarding',dollars(q.setup)),line(q.prepaid?'12 months × '+dollars(q.gross/12):'First month',dollars(q.gross??q.first))]
   if(q.savings)rows.push(line('Annual savings · '+q.percent+'%', '−'+dollars(q.savings)))
   return rows
 }
