@@ -3,7 +3,7 @@ import {feeControl} from './staff-fee.js?v=prices-2'
 import {pilotSelection,directoryLink} from './pilot-selection.js?v=section-1'
 import {reader, squareSandbox} from './config.js?v=pilot-1'
 import {directoryPlan, businessDate, cents, dollars} from './pricing.js?v=term-1'
-import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-8'
+import {liveConfiguration,checkOwnerEmail, pilotEnabled, labView, labRecipientAllowed, postCheckout, renewalDate, calendarDate, cardDetails, attachSquareCard, attachWallet, destroy, walletNames, walletPayload} from './square.js?v=checkout-9'
 
 const $ = id=>document.getElementById(id)
 const all = selector=>[...document.querySelectorAll(selector)]
@@ -49,7 +49,19 @@ const node = (type,text='',cls='')=>Object.assign(document.createElement(type),{
 const value = key=>$(key).value.trim()
 let supportAttempt
 let supportStatus='Checkout open; payment not submitted.'
-function paymentHelpStatus(status){
+$('copyCase').onclick=async()=>{
+  const id=supportAttempt?.id
+  if(!id)return
+  try{
+    await navigator.clipboard.writeText(id)
+    if(supportAttempt?.id===id)$('caseCopied').textContent='Reference copied.'
+  }catch{$('caseCopied').textContent='Select the reference above to copy it.'}
+}
+function paymentHelpStatus(status,code=''){
+  $('caseCopied').textContent=''
+  $('supportRef').hidden=!supportAttempt?.id || locked && step!==3
+  $('caseCode').textContent=code+(code&&step===2&&supportAttempt?.id?' · Reference '+supportAttempt.id:'')
+  $('caseCode').hidden=!code
   supportStatus=status
   for(const link of [$('headerHelp'),$('paymentHelpLink')])link.href='mailto:contact@ascensionparishnewsnow.net'
   $('helpFallback').hidden=true
@@ -212,7 +224,7 @@ function show(n){
     $('cardbox').after($('paymentHelp'))
     review()
   }
-  if(n===3)$('ref').after($('paymentHelp'))
+  if(n===3){$('ref').after($('paymentHelp')); $('caseCode').hidden=true; $('supportRef').hidden=!supportAttempt?.id}
   updateButtons()
   showPrice()
   display()
@@ -236,6 +248,7 @@ function updateButtons(){
 }
 function review(preview=false){
   $('staffFee').hidden=!live || !category()
+  if(supportAttempt && !locked){supportAttempt=undefined;paymentHelpStatus('Pricing changed. Review and sign again before paying.')}
   const q=plan()
   $('reviewHeading').textContent=q.today&&checkoutEnabled()?'Review & pay':'Review your listing'
   $('review').replaceChildren(node('p',value('name')+' · '+category().name),
@@ -315,7 +328,8 @@ async function openPayment(q){
     updateButtons()
   }catch{
     if(version!==renderId)return
-    $('cardStatus').textContent='The card form could not load. No payment was submitted.'
+    paymentHelpStatus('APNN-FORM · Card form unavailable before submission.')
+    $('cardStatus').textContent='The card form could not load. No payment was submitted. Try loading it again. Code APNN-FORM.'
     $('retrySquare').hidden=false
     return
   }
@@ -430,13 +444,17 @@ async function verifyOwner(){
   ownerVerified=state==='ok'
   updateButtons()
   box.textContent=ownerMessages[state]
-  if(state!=='ok' && busy)error(ownerMessages[state])
+  if(state!=='ok'){
+    paymentHelpStatus('APNN-EMAIL · '+ownerMessages[state])
+    if(busy)error(ownerMessages[state])
+  }
   return state==='ok'
 }
 async function checkout(){
   const q=plan(), d=draft()
   if(!canSubmit())return
   supportAttempt=undefined
+  $('cardStatus').textContent=''
   paymentHelpStatus('Checking the listing and payment details; payment not submitted.')
   if(lab&&!labRecipientAllowed(d.email,approvedLabEmail))return error($('emailHelp').textContent)
   if(local&&!/@example\.(test|org|com)$/i.test(d.email))return error('Use an example.test address for this local test.')
@@ -447,10 +465,10 @@ async function checkout(){
     if(!card)return error('Wait for the card form to load.')
     if(method()!=='card' && !wallets[method()])return error('That wallet is unavailable. Choose the card option.')
     const details=cardDetails(d.profile,d.email,q.today,method())
-    const result=await card.tokenize(q.prepaid?{...details,intent:'CHARGE'}:details)
-    if(result.status!=='OK'||!result.token){
-      paymentHelpStatus('Card details could not be verified before submission.')
-      return error('Payment was not submitted. Check the card number, expiration date, security code and billing ZIP code, then try again.')
+    const result=await card.tokenize(q.prepaid?{...details,intent:'CHARGE'}:details).catch(()=>null)
+    if(result?.status!=='OK'||!result.token){
+      paymentHelpStatus('APNN-CARD · Card details could not be verified before submission.')
+      return error('Payment was not submitted. Check the card number, expiration date, security code and billing ZIP code, then try again. Code APNN-CARD.')
     }
     token=result.token
     if(method()!=='card')return authorizeRenewal(token)
@@ -462,11 +480,12 @@ async function submitOrder(d,payment){
   const body={request_id:id,category_id:category().id,email:d.email,services:d.services,
     profile:d.profile,...payment}
   supportAttempt={id,attemptedAt:new Date(),business:d.profile.name,email:d.email,amount:dollars(plan().today)}
+  $('cardStatus').textContent=''
   paymentHelpStatus('Payment submitted; awaiting confirmation.')
   locked=true
   try{
     const data=await postCheckout(api,body)
-    paymentHelpStatus(data.status==='card_correction'?'Confirmed card decline · '+data.reason:data.status)
+    paymentHelpStatus(data.status==='card_correction'?'Confirmed card decline · '+data.reason:data.status,data.status==='card_correction'?data.reason:'')
     if(live && data.status==='card_correction'){
       const advice={
         INVALID_EXPIRATION:'Check the expiration month and year printed on your card.',
@@ -474,6 +493,7 @@ async function submitOrder(d,payment){
         CARD_DECLINED:'Use another card or contact your bank.'
       }
       locked=false
+      $('supportRef').hidden=false
       clearRenewal()
       $('recurring').checked=false
       const status=$('cardStatus')
@@ -486,16 +506,22 @@ async function submitOrder(d,payment){
     if(data.status==='limited'){
       locked=false
       clearRenewal()
+      supportAttempt=undefined
+      paymentHelpStatus(ownerMessages.limited)
       return error(ownerMessages.limited)
     }
     if(data.status==='ineligible'){
       locked=false
       clearRenewal()
+      supportAttempt=undefined
+      paymentHelpStatus(ownerMessages.email)
       return error(ownerMessages.email)
     }
     if(data.status==='forbidden'){
       locked=false
       clearRenewal()
+      supportAttempt=undefined
+      paymentHelpStatus('Checkout unavailable. No order confirmed.')
       return error(lab?'Only local test orders with an @example.test account are allowed. No order was confirmed.':'Checkout is unavailable. No order was confirmed.')
     }
     if(live){
@@ -505,8 +531,6 @@ async function submitOrder(d,payment){
         interest:['Inquiry received','Sponsorship requires a separate agreement. No charge.'],
         manual_review:[check?'Pending check verification':'APNN review required',check?'No card was charged. Contact APNN to arrange check verification.':'Contact APNN with this reference before trying again.'],
         processing:['Payment being checked','Do not pay again. Contact APNN with the reference below.'],
-        invalid_expiration:['Check the card expiration date','This payment failed. No charge was completed. Start a new order with the expiration date printed on the card or use another card. If APNN adjusted your onboarding fee, ask your salesperson to apply it again before paying.'],
-        declined:['Payment declined','Your card was declined. Contact APNN with this reference before starting another order.']
       }
       const [title,message]=messages[data.status]
       $('result').textContent=title
@@ -551,6 +575,11 @@ function setBusy(state){
   updateButtons()
 }
 function validate(){
+  if(step===1){
+    const link=value('website')
+    if(link && !link.includes('://') && /^[a-z0-9.-]+[.][a-z]{2,}(?:[/?#]|$)/i.test(link) && link.length<=2040)
+      $('website').value='https://'+link
+  }
   for(const x of $(stages[step]).querySelectorAll('input,textarea,select')){
     if(x.closest('[hidden]'))continue
     if(x.required && x.type!=='checkbox' && !x.value.trim())x.setCustomValidity('Please fill in this field.')

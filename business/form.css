@@ -137,3 +137,6 @@ fieldset,.pair,.dish,.workspace>*{min-width:0}
 #paymentHelpLink {background:white;color:#10273a;border:1px solid #667582;min-height:44px}
 #helpFallback {margin-top:10px}
 #copyHelpStatus {margin-left:8px}
+#supportRef {padding:0 0 12px;overflow-wrap:anywhere}
+#caseCode {font:600 13px/1.55 ui-monospace,monospace;color:#253c53;margin:0 0 6px}
+#caseCopied {display:block}

@@ -8,8 +8,8 @@
   style-src 'self' 'unsafe-inline' https://web.squarecdn.com https://sandbox.web.squarecdn.com https://pay.google.com;
   font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net;
   img-src 'self' https: data: blob:">
-<link rel="stylesheet" href="../site.css?v=film-1"><link rel="stylesheet" href="form.css?v=signup-3"><link rel="icon" href="../assets/logo.webp">
-<script type="module" src="./form.js?v=signup-10"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
+<link rel="stylesheet" href="../site.css?v=film-1"><link rel="stylesheet" href="form.css?v=help-11"><link rel="icon" href="../assets/logo.webp">
+<script type="module" src="./form.js?v=signup-11"></script><script src="/videos.js?v=2" defer></script><link rel="stylesheet" href="../assets/registration-caps.css">
 </head>
 <body><header><div class="wrap nav"><a href="../" class="wordmark"><img src="../assets/logo.webp" width="50" height="50" alt=""><span>Ascension Parish<b>News Now</b></span></a><a id="headerHelp" class="plain" href="mailto:contact@ascensionparishnewsnow.net">Need help?</a></div></header>
 <main class="wrap wizard">
@@ -36,7 +36,7 @@
 <h2>Your listing</h2><p id="categoryName"></p><p>Check the reader preview as you go. Your account email stays private.</p>
 <label>Business name<input id="name" required maxlength="180" autocomplete="organization"></label>
 <label>Account email<input id="email" required type="email" maxlength="254" autocomplete="email" aria-describedby="emailHelp"></label><small id="emailHelp"></small>
-<label>Website or Facebook URL <small>Optional</small><input type="url" id="website" maxlength="2048" pattern="https://.+" placeholder="https://"></label>
+<label>Website or Facebook URL <small>Optional · Google Maps links accepted</small><input type="url" id="website" maxlength="2048" pattern="https://.+" placeholder="https://"></label>
 <div id="extra"></div>
 <fieldset id="paymentOptions" hidden><legend>Choose how to pay</legend>
 <p id="saving"></p>
@@ -97,6 +97,7 @@
 <a hidden class="btn orange" id="labReview" rel="noopener noreferrer" target="_blank">Review in test WCM <span aria-hidden="true">↗</span></a>
 <a class="return" href="../">Back to APNN</a></section>
 <div id="paymentHelp" hidden>
+  <div id="supportRef" hidden><p id="caseCode" role="status"></p><button type="button" class="quiet" id="copyCase">Copy reference</button><small role="status" id="caseCopied"></small></div>
   <a id="paymentHelpLink" class="btn" href="mailto:contact@ascensionparishnewsnow.net">Get payment help by email ↗</a>
   <details id="helpFallback" hidden><summary>Email app didn’t open?</summary>
     <p>Copy the details below and send them to contact@ascensionparishnewsnow.net.</p>
