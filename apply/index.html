@@ -11,8 +11,8 @@
     >
     <title>Apply Now · APNN</title>
     <link rel="stylesheet" href="../request/style.css">
-    <link rel="stylesheet" href="apply.css">
-    <script type="module" src="apply.js"></script>
+    <link rel="stylesheet" href="apply.css?v=4">
+    <script type="module" src="apply.js?v=4"></script>
   <link rel="stylesheet" href="../assets/registration-caps.css">
 </head>
   <body>
@@ -21,15 +21,15 @@
         <img width="46" height="46" src="/assets/logo.webp" alt="APNN">Who’s Hiring
       </header>
       <div id="steps" aria-label="Application steps" hidden>
-        <span>1 · Profile</span><span>2 · Jobs</span><span>3 · Review</span>
+        <span>1 · Jobs</span><span>2 · Profile</span><span>3 · Review</span>
       </div>
       <h1 id="role" tabindex="-1">Apply now</h1>
       <p id="progress" role="status" tabindex="-1">Checking openings…</p>
       <section id="overview" hidden>
         <h2>How it works</h2>
         <ol>
+          <li><b>Choose jobs</b>Select a business, a category, all available jobs or just the openings you want. Combine jobs from different categories.</li>
           <li><b>One profile</b>Upload your résumé as a PDF or describe your experience and skills.</li>
-          <li><b>Choose jobs</b>Select an entire category or just the openings you want. Combine jobs from different categories.</li>
           <li><b>Review &amp; send</b>See exactly who will receive your information. Each business sees only the jobs you chose with them.</li>
         </ol>
       </section>
@@ -94,6 +94,14 @@
               id="search"
               placeholder="Job title, employer or location"
             ></label>
+          <div class="selectors" role="group" aria-label="Group openings">
+            <button type="button" id="category" aria-pressed="true">By category</button>
+            <button type="button" id="business" aria-pressed="false">By business</button>
+          </div>
+          <div class="bulk">
+            <button type="button" id="all">Select all jobs</button>
+            <button type="button" id="clear">Clear selection</button>
+          </div>
           <div id="groups"></div>
           <p class="note">
             Only employers accepting APNN applications appear here. Jobs that require another
@@ -112,11 +120,11 @@
           </label>
         </section>
         <footer>
-          <div id="count" role="status" hidden></div>
+          <div id="count" role="status"></div>
           <p role="alert" id="error" tabindex="-1"></p>
           <div class="controls">
             <button type="button" id="back" hidden>Back</button>
-            <button type="submit">Choose jobs →</button>
+            <button type="submit">Your profile →</button>
           </div>
         </footer>
       </form>

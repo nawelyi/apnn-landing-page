@@ -309,3 +309,15 @@ footer {
 #overview li + li { margin-top: 16px; }
 #overview li::marker { color: #ff955e; font-weight: 800; }
 #overview b { display: block; color: #f6f9fc; text-transform: uppercase; font-size: 15px; }
+
+.selectors, .bulk { display:flex; gap:6px; margin:0 0 12px; }
+.selectors { border:1px solid #354960; background:#071525; border-radius:13px; padding:4px; }
+.selectors button, .bulk button {
+  min-height:44px; padding:8px 4px; margin:0; font-size:14px; line-height:1.25;
+  flex:1; min-width:0; background:transparent; color:#e7eef9; border:1px solid transparent;
+}
+.selectors [aria-pressed=true] { background:#233a57; color:white; border-color:#58799e; }
+.bulk #all { color:#ffad80; border-color:#db8859; flex:1.45; }
+.bulk #clear { color:#cfdeec; }
+#groups label, #groups label > span { min-width:0; }
+#jobs { padding-bottom:4px; }

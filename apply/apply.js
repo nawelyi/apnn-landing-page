@@ -8,9 +8,9 @@ const request = crypto.randomUUID()
 const selected = new Map()
 const limit = 100
 let jobs = [], step = 0
-const pages = ['profile', 'jobs', 'review']
-const titles = ['Your profile', 'Choose jobs', 'Review & send']
-const actions = ['Choose jobs →', 'Review →', 'Send application']
+const pages = ['jobs', 'profile', 'review']
+const titles = ['Choose jobs', 'Your profile', 'Review & send']
+const actions = ['Your profile →', 'Review →', 'Send application']
 const plural = (count, name) => count + ' ' + name + (count === 1 ? '' : 's')
 function report(id, text) {
   el(id).textContent = text
@@ -38,7 +38,7 @@ function count() {
 }
 function updateCount() {
   el('count').textContent = count()
-  submit.disabled = step === 1 && !selected.size
+  submit.disabled = step === 0 && !selected.size
   if (step === 2) submit.textContent = 'Send to ' + plural(employers().size, 'employer')
 }
 async function available() {
@@ -60,8 +60,8 @@ function show(i) {
   el('error').textContent = ''
   el('role').textContent = titles[i]
   el('progress').textContent = i === 0
-    ? 'Fill this out once for ' + plural(jobs.length, 'available job') +
-      '. Choose where to apply next.'
+    ? plural(jobs.length, 'opening') + ' · Choose positions first, then fill out one profile.' +
+      (jobs.length > limit ? ' Up to 100 jobs per application.' : '')
     : ''
   form.hidden = el('steps').hidden = false
   pages.forEach((id, n) => {
@@ -70,9 +70,9 @@ function show(i) {
     if (i === n) marker.setAttribute('aria-current', 'step')
     else marker.removeAttribute('aria-current')
   })
-  el('back').hidden = el('count').hidden = i === 0
+  el('back').hidden = i === 0
   submit.textContent = actions[i]
-  if (i === 1) draw()
+  if (i === 0) draw()
   if (i === 2) review()
   updateCount()
   el('role').focus({ preventScroll: true })
@@ -95,12 +95,25 @@ async function load() {
     if (params.has('job')) {
       el('progress').textContent = initial
         ? initial.title + ' · ' + initial.business +
-          ' is selected. Add or remove positions in the next step.'
-        : 'The original posting has changed or closed. Choose other available jobs in the next step.'
+          ' is selected. Add or remove positions below.'
+        : 'The original posting has changed or closed. Choose another job below.'
     }
   } catch {
     report('progress', 'Couldn’t load jobs. Check your connection and reopen Who’s Hiring.')
   }
+}
+let by = 'category'
+for (const id of ['category', 'business']) {
+  el(id).onclick = () => {
+    by = id === 'business' ? 'employer' : 'category'
+    for (const tab of ['category', 'business']) el(tab).setAttribute('aria-pressed', String(id === tab))
+    draw()
+  }
+}
+el('clear').onclick = () => {
+  selected.clear()
+  el('error').textContent = ''
+  draw()
 }
 function draw() {
   const term = el('search').value.trim().toLowerCase()
@@ -110,10 +123,22 @@ function draw() {
   const root = el('groups')
   root.replaceChildren()
   if (!visible.length) add(root, 'p', 'No matches. Clear your search to see other positions.')
-  const groups = [...groupBy(visible, 'category')]
-  const first = selected.values().next().value?.category ?? params.get('category')
+  const groups = [...groupBy(visible, by)]
+  const first = jobs.find(j => j.job === params.get('job') && j.employer === params.get('employer'))?.[by] ?? (by === 'category' ? params.get('category') : null)
+  el('all').disabled = !visible.length
+  el('all').textContent = term ? 'Select matches (' + visible.length + ')' : 'Select all jobs (' + jobs.length + ')'
+  el('all').onclick = () => {
+    if (selected.size + visible.filter(j => !selected.has(j.job)).length > limit) {
+      report('error', 'Choose up to 100 jobs per application. Narrow your search or select smaller groups.')
+      return
+    }
+    el('error').textContent = ''
+    for (const item of visible) selected.set(item.job, item)
+    draw()
+  }
   groups.sort(([a], [b]) => Number(b === first) - Number(a === first))
-  for (const [category, items] of groups) {
+  for (const [key, items] of groups) {
+    const category = by === 'employer' ? items[0].business : key
     const block = add(root, 'section')
     block.className = 'category'
     const head = add(block, 'div')
@@ -161,10 +186,10 @@ function draw() {
       box.onchange = () => choose([item], box.checked)
       boxes.push(box)
       const copy = add(line, 'span', item.title)
-      add(copy, 'span', item.business)
+      add(copy, 'span', by === 'employer' ? item.category : item.business)
       if (item.summary && item.summary !== item.business) add(copy, 'small', item.summary)
     }
-    expand(!!term || groups.length === 1 || category === first)
+    expand(!!term || groups.length === 1 || key === first)
     sync()
   }
 }
@@ -231,13 +256,13 @@ el('back').onclick = () => show(step - 1)
 form.onsubmit = async (event) => {
   event.preventDefault()
   if (submit.disabled || form.inert) return
+  if (!selected.size) return report('error', 'Choose at least one job.')
+  if (step === 0) return show(1)
   const error = profile()
   if (error) {
-    if (step) show(0)
+    if (step !== 1) show(1)
     return report('error', error)
   }
-  if (step === 0) return show(1)
-  if (!selected.size) return report('error', 'Choose at least one job.')
   if (step === 1) return show(2)
   if (!consent.checked) {
     return report('error', 'Confirm who will receive your application before sending.')
@@ -271,7 +296,7 @@ form.onsubmit = async (event) => {
         }
       }
       el('search').value = ''
-      show(1)
+      show(0)
       return report(
         'error',
         'Nothing was sent. Review the updated list.' +
@@ -279,7 +304,7 @@ form.onsubmit = async (event) => {
       )
     }
     if ([413, 422].includes(response.status)) {
-      show(0)
+      show(1)
       return report(
         'error',
         'Choose a valid, unlocked PDF up to 12 pages and 3 MB, or write your experience instead.',
